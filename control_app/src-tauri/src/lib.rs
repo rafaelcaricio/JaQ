@@ -39,6 +39,8 @@ pub fn run() {
             set_servo_angle,
             get_servo_angle,
             set_servo_torque,
+            scan_for_servos,
+            test_servo_2_movement,
             run_servo_demo
         ])
         .run(tauri::generate_context!()) {

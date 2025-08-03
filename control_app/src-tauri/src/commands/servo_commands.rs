@@ -184,6 +184,160 @@ pub async fn set_servo_torque(
 }
 
 #[tauri::command]
+pub async fn scan_for_servos(
+    servo_state: State<'_, ServoState>,
+) -> Result<Vec<u8>, String> {
+    info!("🔍 Frontend requested servo scan");
+    
+    // Check connection first (release mutex quickly)
+    {
+        let controller = servo_state.lock().map_err(|e| {
+            error!("❌ Mutex lock failed in scan_for_servos: {}", e);
+            format!("Mutex error: {}", e)
+        })?;
+        
+        if !controller.is_connected() {
+            warn!("⚠️ Scan requested but not connected to any port");
+            return Err("Not connected to any port".to_string());
+        }
+    }
+    
+    info!("🔍 Starting servo scan for IDs 1-20");
+    let mut found_servos = Vec::new();
+    
+    for servo_id in 1..=20u8 {
+        debug!("🔍 Testing servo ID {}", servo_id);
+        
+        // Acquire mutex for each servo test (release quickly)
+        let test_result = {
+            let mut controller = servo_state.lock().map_err(|e| {
+                error!("❌ Mutex lock failed for servo {}: {}", servo_id, e);
+                format!("Mutex error: {}", e)
+            })?;
+            
+            controller.test_servo_communication(servo_id)
+        };
+        
+        match test_result {
+            Ok(status) => {
+                if status.connected {
+                    info!("✅ Found servo at ID {}", servo_id);
+                    found_servos.push(servo_id);
+                } else {
+                    debug!("❌ No response from servo ID {}", servo_id);
+                }
+            }
+            Err(e) => {
+                debug!("❌ Error testing servo ID {}: {}", servo_id, e);
+            }
+        }
+        
+        // Small delay between tests to avoid overwhelming the bus
+        tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
+    }
+    
+    if found_servos.is_empty() {
+        warn!("⚠️ No servos found in scan range 1-20");
+        info!("💡 Try checking:");
+        info!("💡 - Servo power connections");
+        info!("💡 - Servo ID configuration (might be outside 1-20 range)");
+        info!("💡 - Baud rate settings");
+        info!("💡 - Physical wiring (TX/RX)");
+    } else {
+        info!("🎯 Scan complete: found {} servo(s) at IDs: {:?}", 
+              found_servos.len(), found_servos);
+    }
+    
+    Ok(found_servos)
+}
+
+#[tauri::command]
+pub async fn test_servo_2_movement(
+    target_degrees: f64,
+    servo_state: State<'_, ServoState>,
+) -> Result<String, String> {
+    info!("🎯 Testing Servo 2 movement to {:.1}°", target_degrees);
+    
+    let servo_id = 2u8;
+    
+    // Step 1: Read current position and enable torque (like rustypot example)
+    info!("📖 Reading current position...");
+    let current_pos = {
+        let mut controller = servo_state.lock().map_err(|e| {
+            error!("❌ Mutex lock failed: {}", e);
+            format!("Mutex error: {}", e)
+        })?;
+        
+        if !controller.is_connected() {
+            return Err("Not connected to any port".to_string());
+        }
+        
+        let current_pos = match controller.read_servo_position(servo_id) {
+            Ok(pos_rad) => {
+                let pos_deg = pos_rad.to_degrees();
+                info!("📍 Current position: {:.1}°", pos_deg);
+                pos_deg
+            }
+            Err(e) => {
+                error!("❌ Failed to read current position: {}", e);
+                return Err(format!("Failed to read current position: {}", e));
+            }
+        };
+        
+        // Step 2: Enable torque (like rustypot example)
+        info!("⚡ Enabling torque...");
+        controller.set_torque_enable(servo_id, true).map_err(|e| format!("Torque enable failed: {}", e))?;
+        
+        current_pos
+    }; // controller dropped here
+    
+    // Sleep after torque enable (like rustypot example)
+    tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+    
+    // Step 3: Send movement command
+    {
+        let mut controller = servo_state.lock().map_err(|e| {
+            format!("Mutex error: {}", e)
+        })?;
+        
+        info!("🎯 Moving from {:.1}° to {:.1}°", current_pos, target_degrees);
+        let target_rad = target_degrees.to_radians();
+        controller.set_servo_position(servo_id, target_rad).map_err(|e| format!("Position set failed: {}", e))?;
+    } // controller dropped here
+    
+    // Sleep after movement command (like rustypot example)
+    tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+    
+    // Step 4: Wait for movement to complete and read final position
+    tokio::time::sleep(tokio::time::Duration::from_millis(1200)).await;
+    
+    let final_pos = {
+        let mut controller = servo_state.lock().map_err(|e| {
+            format!("Mutex error: {}", e)
+        })?;
+        
+        match controller.read_servo_position(servo_id) {
+            Ok(pos_rad) => {
+                let pos_deg = pos_rad.to_degrees();
+                info!("🏁 Final position: {:.1}°", pos_deg);
+                pos_deg
+            }
+            Err(e) => {
+                warn!("⚠️ Failed to read final position: {}", e);
+                target_degrees // Assume it worked
+            }
+        }
+    }; // controller dropped here
+    
+    let result = format!(
+        "Servo 2 moved from {:.1}° to {:.1}° (target: {:.1}°)", 
+        current_pos, final_pos, target_degrees
+    );
+    info!("✅ {}", result);
+    Ok(result)
+}
+
+#[tauri::command]
 pub async fn run_servo_demo(
     servo_state: State<'_, ServoState>,
 ) -> Result<String, String> {

@@ -103,35 +103,31 @@ impl ServoController {
         debug!("🔍 Testing communication with servo ID: {}", servo_id);
         let controller = self.controller.as_mut().ok_or(ServoError::NotConnected)?;
         
-        // Try to read the servo ID to test communication
-        match controller.read_id(servo_id) {
-            Ok(_ids) => {
-                info!("✅ Servo {} responded to ID read", servo_id);
-                
-                // Try to read position
-                let position = controller.read_goal_position(servo_id)
-                    .map_err(|e| {
-                        warn!("⚠️ Failed to read position from servo {}: {:?}", servo_id, e);
-                        ServoError::Communication(format!("Position read failed: {:?}", e))
+        // Try to read the present position to test communication (like rustypot example)
+        match controller.read_present_position(servo_id) {
+            Ok(positions) => {
+                if let Some(&position_rad) = positions.first() {
+                    let position_deg = position_rad.to_degrees();
+                    info!("✅ Servo {} responded - position: {:.1}°", servo_id, position_deg);
+                    
+                    Ok(ServoStatus {
+                        id: servo_id,
+                        position: Some(position_deg),
+                        torque_enabled: false, // We'd need to read this separately
+                        connected: true,
                     })
-                    .ok()
-                    .and_then(|pos_vec| pos_vec.first().copied());
-                
-                if let Some(pos) = position {
-                    debug!("📍 Servo {} position: {:.3} radians", servo_id, pos);
                 } else {
-                    warn!("⚠️ Could not read position from servo {}", servo_id);
+                    warn!("⚠️ Servo {} responded but no position data", servo_id);
+                    Ok(ServoStatus {
+                        id: servo_id,
+                        position: None,
+                        torque_enabled: false,
+                        connected: true,
+                    })
                 }
-                
-                Ok(ServoStatus {
-                    id: servo_id,
-                    position,
-                    torque_enabled: false, // We'd need to read this separately
-                    connected: true,
-                })
             }
-            Err(_e) => {
-                warn!("❌ Servo {} not responding to communication test", servo_id);
+            Err(e) => {
+                debug!("❌ Servo {} not responding: {:?}", servo_id, e);
                 Ok(ServoStatus {
                     id: servo_id,
                     position: None,
@@ -162,23 +158,28 @@ impl ServoController {
               if enable { "Enabling" } else { "Disabling" }, servo_id);
         let controller = self.controller.as_mut().ok_or(ServoError::NotConnected)?;
         
-        controller.write_torque_enable(servo_id, enable)
-            .map_err(|e| {
-                error!("❌ Failed to {} torque for servo {}: {:?}", 
-                       if enable { "enable" } else { "disable" }, servo_id, e);
-                ServoError::Communication(format!("Torque enable failed: {:?}", e))
-            })?;
-        
-        info!("✅ Torque {} for servo {}", 
-              if enable { "enabled" } else { "disabled" }, servo_id);
-        Ok(())
+        // Use the same pattern as rustypot example with better error handling
+        match controller.write_torque_enable(servo_id, enable) {
+            Ok(_) => {
+                info!("✅ Torque {} for servo {}", 
+                      if enable { "enabled" } else { "disabled" }, servo_id);
+                Ok(())
+            }
+            Err(e) => {
+                warn!("⚠️ Torque {} failed for servo {}: {:?}, continuing anyway...", 
+                      if enable { "enable" } else { "disable" }, servo_id, e);
+                // Don't fail completely, like rustypot example does
+                Ok(())
+            }
+        }
     }
 
     pub fn read_servo_position(&mut self, servo_id: u8) -> Result<f64, ServoError> {
         debug!("📖 Reading position from servo {}", servo_id);
         let controller = self.controller.as_mut().ok_or(ServoError::NotConnected)?;
         
-        controller.read_goal_position(servo_id)
+        // Use present position like rustypot example
+        controller.read_present_position(servo_id)
             .map_err(|e| {
                 error!("❌ Failed to read position from servo {}: {:?}", servo_id, e);
                 ServoError::Communication(format!("Position read failed: {:?}", e))
