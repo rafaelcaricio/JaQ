@@ -202,10 +202,10 @@ pub async fn scan_for_servos(
         }
     }
     
-    info!("🔍 Starting servo scan for IDs 1-20");
+    info!("🔍 Starting servo scan for IDs 1-12");
     let mut found_servos = Vec::new();
     
-    for servo_id in 1..=20u8 {
+    for servo_id in 1..=12u8 {
         debug!("🔍 Testing servo ID {}", servo_id);
         
         // Acquire mutex for each servo test (release quickly)
@@ -233,14 +233,14 @@ pub async fn scan_for_servos(
         }
         
         // Small delay between tests to avoid overwhelming the bus
-        tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
+        tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
     }
     
     if found_servos.is_empty() {
-        warn!("⚠️ No servos found in scan range 1-20");
+        warn!("⚠️ No servos found in scan range 1-12");
         info!("💡 Try checking:");
         info!("💡 - Servo power connections");
-        info!("💡 - Servo ID configuration (might be outside 1-20 range)");
+        info!("💡 - Servo ID configuration (might be outside 1-12 range)");
         info!("💡 - Baud rate settings");
         info!("💡 - Physical wiring (TX/RX)");
     } else {
@@ -251,14 +251,14 @@ pub async fn scan_for_servos(
     Ok(found_servos)
 }
 
+
 #[tauri::command]
-pub async fn test_servo_2_movement(
+pub async fn move_servo_to_position(
+    servo_id: u8,
     target_degrees: f64,
     servo_state: State<'_, ServoState>,
 ) -> Result<String, String> {
-    info!("🎯 Testing Servo 2 movement to {:.1}°", target_degrees);
-    
-    let servo_id = 2u8;
+    info!("🎯 Moving servo {} to {:.1}°", servo_id, target_degrees);
     
     // Step 1: Read current position and enable torque (like rustypot example)
     info!("📖 Reading current position...");
@@ -275,17 +275,17 @@ pub async fn test_servo_2_movement(
         let current_pos = match controller.read_servo_position(servo_id) {
             Ok(pos_rad) => {
                 let pos_deg = pos_rad.to_degrees();
-                info!("📍 Current position: {:.1}°", pos_deg);
+                info!("📍 Servo {} current position: {:.1}°", servo_id, pos_deg);
                 pos_deg
             }
             Err(e) => {
-                error!("❌ Failed to read current position: {}", e);
+                error!("❌ Failed to read current position from servo {}: {}", servo_id, e);
                 return Err(format!("Failed to read current position: {}", e));
             }
         };
         
         // Step 2: Enable torque (like rustypot example)
-        info!("⚡ Enabling torque...");
+        info!("⚡ Enabling torque for servo {}...", servo_id);
         controller.set_torque_enable(servo_id, true).map_err(|e| format!("Torque enable failed: {}", e))?;
         
         current_pos
@@ -300,7 +300,7 @@ pub async fn test_servo_2_movement(
             format!("Mutex error: {}", e)
         })?;
         
-        info!("🎯 Moving from {:.1}° to {:.1}°", current_pos, target_degrees);
+        info!("🎯 Moving servo {} from {:.1}° to {:.1}°", servo_id, current_pos, target_degrees);
         let target_rad = target_degrees.to_radians();
         controller.set_servo_position(servo_id, target_rad).map_err(|e| format!("Position set failed: {}", e))?;
     } // controller dropped here
@@ -319,19 +319,19 @@ pub async fn test_servo_2_movement(
         match controller.read_servo_position(servo_id) {
             Ok(pos_rad) => {
                 let pos_deg = pos_rad.to_degrees();
-                info!("🏁 Final position: {:.1}°", pos_deg);
+                info!("🏁 Servo {} final position: {:.1}°", servo_id, pos_deg);
                 pos_deg
             }
             Err(e) => {
-                warn!("⚠️ Failed to read final position: {}", e);
+                warn!("⚠️ Failed to read final position from servo {}: {}", servo_id, e);
                 target_degrees // Assume it worked
             }
         }
     }; // controller dropped here
     
     let result = format!(
-        "Servo 2 moved from {:.1}° to {:.1}° (target: {:.1}°)", 
-        current_pos, final_pos, target_degrees
+        "Servo {} moved from {:.1}° to {:.1}° (target: {:.1}°)", 
+        servo_id, current_pos, final_pos, target_degrees
     );
     info!("✅ {}", result);
     Ok(result)
