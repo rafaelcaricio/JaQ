@@ -1,0 +1,9 @@
+[package]
+name = "control_app"
+version = "0.1.0"
+edition = "2024"
+publish = ["crates-io"]
+
+[dependencies]
+rustypot = { path = "../../rustypot" }
+serialport = "4.7.2"
