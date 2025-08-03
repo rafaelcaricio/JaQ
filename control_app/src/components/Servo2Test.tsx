@@ -62,7 +62,13 @@ export function Servo2Test({ connectionStatus }: Servo2TestProps) {
       )}
 
       {/* Main Control Panel */}
-      <div className="servo-card p-6">
+      <div className="servo-card p-6" style={{
+        backgroundColor: 'white',
+        borderRadius: '8px',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+        border: '1px solid #e5e7eb',
+        padding: '24px'
+      }}>
         <h3 className="text-base font-medium text-gray-900 mb-4">
           Servo 2 Movement Control
         </h3>
@@ -86,6 +92,15 @@ export function Servo2Test({ connectionStatus }: Servo2TestProps) {
             onChange={(e) => setTargetPosition(parseInt(e.target.value))}
             disabled={!isConnected || isMoving}
             className="servo-slider"
+            style={{
+              width: '100%',
+              height: '8px',
+              backgroundColor: '#e5e7eb',
+              borderRadius: '8px',
+              appearance: 'none',
+              cursor: isConnected && !isMoving ? 'pointer' : 'not-allowed',
+              backgroundImage: `linear-gradient(to right, #3b82f6 0%, #3b82f6 50%, #e5e7eb 50%, #e5e7eb 100%)`
+            }}
           />
           
           <div className="flex justify-between text-xs text-gray-500 mt-1">
@@ -101,6 +116,15 @@ export function Servo2Test({ connectionStatus }: Servo2TestProps) {
             onClick={() => moveServo(targetPosition)}
             disabled={!isConnected || isMoving}
             className="btn-primary py-3 text-sm font-medium"
+            style={{
+              backgroundColor: '#3b82f6',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '12px 16px',
+              cursor: isConnected && !isMoving ? 'pointer' : 'not-allowed',
+              opacity: isConnected && !isMoving ? 1 : 0.5
+            }}
           >
             {isMoving ? 'Moving...' : `Move to ${targetPosition}°`}
           </button>
@@ -109,6 +133,15 @@ export function Servo2Test({ connectionStatus }: Servo2TestProps) {
             onClick={() => moveServo(0)}
             disabled={!isConnected || isMoving}
             className="btn-secondary py-3 text-sm font-medium"
+            style={{
+              backgroundColor: '#6b7280',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '12px 16px',
+              cursor: isConnected && !isMoving ? 'pointer' : 'not-allowed',
+              opacity: isConnected && !isMoving ? 1 : 0.5
+            }}
           >
             Center (0°)
           </button>
