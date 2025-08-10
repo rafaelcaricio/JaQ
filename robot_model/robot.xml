@@ -1,333 +1,331 @@
-<?xml version="1.0" ?>
-<!-- Generated using onshape-to-robot -->
-<!-- Onshape https://cad.onshape.com/documents/c7aa1cec3b75e17848f0e408/w/18a15db6af647b599d83f4ff/e/f5586ffabcd4b307edd9fd19 -->
+<?xml version='1.0' encoding='utf-8'?>
 <mujoco model="robot_model">
-  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <compiler angle="radian" meshdir="assets" autolimits="true" />
   <default>
     <default class="robot_model">
-      <joint frictionloss="0.1" armature="0.005"/>
-      <position kp="50" dampratio="1"/>
+      <joint frictionloss="0.1" armature="0.005" />
+      <position kp="50" dampratio="1" />
       <default class="visual">
-        <geom type="mesh" contype="0" conaffinity="0" group="2"/>
+        <geom type="mesh" contype="0" conaffinity="0" group="2" />
       </default>
       <default class="collision">
-        <geom group="3"/>
+        <geom group="3" />
       </default>
     </default>
   </default>
   <worldbody>
-    <!-- Link body -->
+    
     <body name="body" pos="0 0 0" quat="1 0 0 0" childclass="robot_model">
-      <freejoint name="body_freejoint"/>
-      <inertial pos="-0.0129593 0.00150249 0.21074" mass="0.392583" fullinertia="0.000533347 0.00223769 0.00238922 2.22879e-12 1.36431e-06 8.65563e-13"/>
-      <!-- Part leg_limiter -->
-      <geom type="mesh" class="visual" pos="0.0870407 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <geom type="mesh" class="collision" pos="0.0870407 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <!-- Part main_body -->
-      <geom type="mesh" class="visual" pos="-0.0129593 0.00150249 0.213318" quat="0.707107 0.707107 -0 -0" mesh="main_body" material="main_body_material"/>
-      <geom type="mesh" class="collision" pos="-0.0129593 0.00150249 0.213318" quat="0.707107 0.707107 -0 -0" mesh="main_body" material="main_body_material"/>
-      <!-- Part leg_limiter_2 -->
-      <geom type="mesh" class="visual" pos="-0.112959 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <geom type="mesh" class="collision" pos="-0.112959 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <!-- Part leg_limiter_3 -->
-      <geom type="mesh" class="visual" pos="-0.112959 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <geom type="mesh" class="collision" pos="-0.112959 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <!-- Part back_plate_body -->
-      <geom type="mesh" class="visual" pos="-0.0909593 0.00150249 0.210818" quat="0 0 -0.707107 0.707107" mesh="back_plate_body" material="back_plate_body_material"/>
-      <geom type="mesh" class="collision" pos="-0.0909593 0.00150249 0.210818" quat="0 0 -0.707107 0.707107" mesh="back_plate_body" material="back_plate_body_material"/>
-      <!-- Part leg_limiter_4 -->
-      <geom type="mesh" class="visual" pos="0.0870407 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <geom type="mesh" class="collision" pos="0.0870407 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material"/>
-      <!-- Part side_body -->
-      <geom type="mesh" class="visual" pos="-0.0129593 -0.0444975 0.213318" quat="0.707107 -0.707107 0 0" mesh="side_body" material="side_body_material"/>
-      <geom type="mesh" class="collision" pos="-0.0129593 -0.0444975 0.213318" quat="0.707107 -0.707107 0 0" mesh="side_body" material="side_body_material"/>
-      <!-- Part side_body_2 -->
-      <geom type="mesh" class="visual" pos="-0.0129593 0.0475025 0.213318" quat="0 0 -0.707107 0.707107" mesh="side_body" material="side_body_material"/>
-      <geom type="mesh" class="collision" pos="-0.0129593 0.0475025 0.213318" quat="0 0 -0.707107 0.707107" mesh="side_body" material="side_body_material"/>
-      <!-- Part bottom_body_cover -->
-      <geom type="mesh" class="visual" pos="-0.0129593 0.00150249 0.192318" quat="0.707107 0.707107 -0 -0" mesh="bottom_body_cover" material="bottom_body_cover_material"/>
-      <geom type="mesh" class="collision" pos="-0.0129593 0.00150249 0.192318" quat="0.707107 0.707107 -0 -0" mesh="bottom_body_cover" material="bottom_body_cover_material"/>
-      <!-- Part top_body_cover -->
-      <geom type="mesh" class="visual" pos="-0.0129593 0.00150249 0.226818" quat="0.707107 0.707107 -0 -0" mesh="top_body_cover" material="top_body_cover_material"/>
-      <geom type="mesh" class="collision" pos="-0.0129593 0.00150249 0.226818" quat="0.707107 0.707107 -0 -0" mesh="top_body_cover" material="top_body_cover_material"/>
-      <!-- Part front_plate_body -->
-      <geom type="mesh" class="visual" pos="0.0650407 0.00150249 0.210818" quat="0.707107 -0.707107 0 0" mesh="front_plate_body" material="front_plate_body_material"/>
-      <geom type="mesh" class="collision" pos="0.0650407 0.00150249 0.210818" quat="0.707107 -0.707107 0 0" mesh="front_plate_body" material="front_plate_body_material"/>
-      <!-- Link hip -->
+      <freejoint name="body_freejoint" />
+      <inertial pos="-0.0129593 0.00150249 0.21074" mass="0.392583" fullinertia="0.000533347 0.00223769 0.00238922 2.22879e-12 1.36431e-06 8.65563e-13" />
+      
+      <geom type="mesh" class="visual" pos="0.0870407 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material" />
+      <geom type="mesh" class="collision" pos="0.0870407 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.0129593 0.00150249 0.213318" quat="0.707107 0.707107 -0 -0" mesh="main_body" material="main_body_material" />
+      <geom type="mesh" class="collision" pos="-0.0129593 0.00150249 0.213318" quat="0.707107 0.707107 -0 -0" mesh="main_body" material="main_body_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.112959 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material" />
+      <geom type="mesh" class="collision" pos="-0.112959 0.00150249 0.230818" quat="0.707107 -0.707107 0 0" mesh="leg_limiter" material="leg_limiter_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.112959 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material" />
+      <geom type="mesh" class="collision" pos="-0.112959 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.0909593 0.00150249 0.210818" quat="0 0 -0.707107 0.707107" mesh="back_plate_body" material="back_plate_body_material" />
+      <geom type="mesh" class="collision" pos="-0.0909593 0.00150249 0.210818" quat="0 0 -0.707107 0.707107" mesh="back_plate_body" material="back_plate_body_material" />
+      
+      <geom type="mesh" class="visual" pos="0.0870407 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material" />
+      <geom type="mesh" class="collision" pos="0.0870407 0.00150249 0.190818" quat="0.707107 0.707107 -0 -0" mesh="leg_limiter" material="leg_limiter_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.0129593 -0.0444975 0.213318" quat="0.707107 -0.707107 0 0" mesh="side_body" material="side_body_material" />
+      <geom type="mesh" class="collision" pos="-0.0129593 -0.0444975 0.213318" quat="0.707107 -0.707107 0 0" mesh="side_body" material="side_body_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.0129593 0.0475025 0.213318" quat="0 0 -0.707107 0.707107" mesh="side_body" material="side_body_material" />
+      <geom type="mesh" class="collision" pos="-0.0129593 0.0475025 0.213318" quat="0 0 -0.707107 0.707107" mesh="side_body" material="side_body_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.0129593 0.00150249 0.192318" quat="0.707107 0.707107 -0 -0" mesh="bottom_body_cover" material="bottom_body_cover_material" />
+      <geom type="mesh" class="collision" pos="-0.0129593 0.00150249 0.192318" quat="0.707107 0.707107 -0 -0" mesh="bottom_body_cover" material="bottom_body_cover_material" />
+      
+      <geom type="mesh" class="visual" pos="-0.0129593 0.00150249 0.226818" quat="0.707107 0.707107 -0 -0" mesh="top_body_cover" material="top_body_cover_material" />
+      <geom type="mesh" class="collision" pos="-0.0129593 0.00150249 0.226818" quat="0.707107 0.707107 -0 -0" mesh="top_body_cover" material="top_body_cover_material" />
+      
+      <geom type="mesh" class="visual" pos="0.0650407 0.00150249 0.210818" quat="0.707107 -0.707107 0 0" mesh="front_plate_body" material="front_plate_body_material" />
+      <geom type="mesh" class="collision" pos="0.0650407 0.00150249 0.210818" quat="0.707107 -0.707107 0 0" mesh="front_plate_body" material="front_plate_body_material" />
+      
       <body name="hip" pos="-0.0959593 -0.0204981 0.211818" quat="0.707107 6.30449e-17 0.707107 -3.13752e-16">
-        <!-- Joint from body to hip -->
-        <joint axis="0 0 1" name="rb_hip" type="hinge"/>
-        <inertial pos="-0.00125344 -0.0147205 -0.0140306" mass="0.0618513" fullinertia="2.06426e-05 9.86654e-06 1.96171e-05 -9.25048e-07 1.0533e-09 1.46487e-08"/>
-        <!-- Part hip_part -->
-        <geom type="mesh" class="visual" pos="-0.00151141 -0.0177859 -0.0133" quat="0.47829 0.520806 0.47829 -0.520806" mesh="hip_part" material="hip_part_material"/>
-        <geom type="mesh" class="collision" pos="-0.00151141 -0.0177859 -0.0133" quat="0.47829 0.520806 0.47829 -0.520806" mesh="hip_part" material="hip_part_material"/>
-        <!-- Part m18_metal_motor_adapter_l -->
-        <geom type="mesh" class="visual" pos="0.04 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <geom type="mesh" class="collision" pos="0.04 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <!-- Part e19_sts3215 -->
-        <geom type="mesh" class="visual" pos="-0.00108743 -0.0127537 -0.0283" quat="0.520806 0.47829 -0.520806 0.47829" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <geom type="mesh" class="collision" pos="-0.00108743 -0.0127537 -0.0283" quat="0.520806 0.47829 -0.520806 0.47829" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <!-- Part sts3215_adapter_t -->
-        <geom type="mesh" class="visual" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <geom type="mesh" class="collision" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <!-- Link thigh_right -->
+        
+        <joint axis="0 0 1" name="rb_hip" type="hinge" />
+        <inertial pos="-0.00125344 -0.0147205 -0.0140306" mass="0.0618513" fullinertia="2.06426e-05 9.86654e-06 1.96171e-05 -9.25048e-07 1.0533e-09 1.46487e-08" />
+        
+        <geom type="mesh" class="visual" pos="-0.00151141 -0.0177859 -0.0133" quat="0.47829 0.520806 0.47829 -0.520806" mesh="hip_part" material="hip_part_material" />
+        <geom type="mesh" class="collision" pos="-0.00151141 -0.0177859 -0.0133" quat="0.47829 0.520806 0.47829 -0.520806" mesh="hip_part" material="hip_part_material" />
+        
+        <geom type="mesh" class="visual" pos="0.04 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        <geom type="mesh" class="collision" pos="0.04 0 -0.002" quat="0.5 -0.5 -0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        
+        <geom type="mesh" class="visual" pos="-0.00108743 -0.0127537 -0.0283" quat="0.520806 0.47829 -0.520806 0.47829" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        <geom type="mesh" class="collision" pos="-0.00108743 -0.0127537 -0.0283" quat="0.520806 0.47829 -0.520806 0.47829" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        
+        <geom type="mesh" class="visual" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        <geom type="mesh" class="collision" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        
         <body name="thigh_right" pos="-0.0040774 -0.0479269 -0.0158318" quat="0.520806 -0.47829 0.520806 0.47829">
-          <!-- Joint from hip to thigh_right -->
-          <joint axis="0 0 1" name="rb_thigh" type="hinge"/>
-          <inertial pos="0.0388641 -0.03844 -0.0136558" mass="0.138576" fullinertia="0.000169643 0.000148775 0.000293425 0.00013489 1.68474e-06 -1.8014e-06"/>
-          <!-- Part thight_right -->
-          <geom type="mesh" class="visual" pos="0.0377717 -0.040758 -0.01105" quat="0.329149 9.31345e-17 1.11022e-16 0.944278" mesh="thight_right" material="thight_right_material"/>
-          <geom type="mesh" class="collision" pos="0.0377717 -0.040758 -0.01105" quat="0.329149 9.31345e-17 1.11022e-16 0.944278" mesh="thight_right" material="thight_right_material"/>
-          <!-- Part m18_metal_motor_adapter_l_2 -->
-          <geom type="mesh" class="visual" pos="-0.04 0 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="-0.04 0 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_2 -->
-          <geom type="mesh" class="visual" pos="0.0100265 -0.00795669 -0.0283" quat="0.232744 0.667705 -0.232744 0.667705" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="0.0100265 -0.00795669 -0.0283" quat="0.232744 0.667705 -0.232744 0.667705" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_2 -->
-          <geom type="mesh" class="visual" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Part m18_metal_motor_adapter_l_3 -->
-          <geom type="mesh" class="visual" pos="0.0475695 -0.110947 -0.002" quat="0.265593 0.655332 -0.265593 0.655332" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="0.0475695 -0.110947 -0.002" quat="0.265593 0.655332 -0.265593 0.655332" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_3 -->
-          <geom type="mesh" class="visual" pos="0.0687173 -0.0713272 -0.0283" quat="0.617146 -0.345154 -0.617146 -0.345154" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="0.0687173 -0.0713272 -0.0283" quat="0.617146 -0.345154 -0.617146 -0.345154" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_3 -->
-          <geom type="mesh" class="visual" pos="0.113212 -0.0953337 -0.0358" quat="0.410028 -0.576088 -0.410028 -0.576088" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="0.113212 -0.0953337 -0.0358" quat="0.410028 -0.576088 -0.410028 -0.576088" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Link calf -->
+          
+          <joint axis="0 0 1" name="rb_thigh" type="hinge" />
+          <inertial pos="0.0388641 -0.03844 -0.0136558" mass="0.138576" fullinertia="0.000169643 0.000148775 0.000293425 0.00013489 1.68474e-06 -1.8014e-06" />
+          
+          <geom type="mesh" class="visual" pos="0.0377717 -0.040758 -0.01105" quat="0.329149 9.31345e-17 1.11022e-16 0.944278" mesh="thight_right" material="thight_right_material" />
+          <geom type="mesh" class="collision" pos="0.0377717 -0.040758 -0.01105" quat="0.329149 9.31345e-17 1.11022e-16 0.944278" mesh="thight_right" material="thight_right_material" />
+          
+          <geom type="mesh" class="visual" pos="-0.04 0 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="-0.04 0 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="0.0100265 -0.00795669 -0.0283" quat="0.232744 0.667705 -0.232744 0.667705" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="0.0100265 -0.00795669 -0.0283" quat="0.232744 0.667705 -0.232744 0.667705" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
+          <geom type="mesh" class="visual" pos="0.0475695 -0.110947 -0.002" quat="0.265593 0.655332 -0.265593 0.655332" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="0.0475695 -0.110947 -0.002" quat="0.265593 0.655332 -0.265593 0.655332" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="0.0687173 -0.0713272 -0.0283" quat="0.617146 -0.345154 -0.617146 -0.345154" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="0.0687173 -0.0713272 -0.0283" quat="0.617146 -0.345154 -0.617146 -0.345154" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="0.113212 -0.0953337 -0.0358" quat="0.410028 -0.576088 -0.410028 -0.576088" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="0.113212 -0.0953337 -0.0358" quat="0.410028 -0.576088 -0.410028 -0.576088" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
           <body name="calf" pos="0.0754178 -0.0822333 -3.60822e-16" quat="0.526932 -2.62025e-17 1.97758e-16 -0.849908">
-            <!-- Joint from thigh_right to calf -->
-            <joint axis="0 0 1" name="rb_calf" type="hinge"/>
-            <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
-            <!-- Part calf -->
-            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="calf" material="calf_material"/>
-            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="calf" material="calf_material"/>
-            <!-- Part feetball -->
-            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="feetball" material="feetball_material"/>
-            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="feetball" material="feetball_material"/>
+            
+            <joint axis="0 0 1" name="rb_calf" type="hinge" />
+            <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10" />
+            
+            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="calf" material="calf_material" />
+            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="calf" material="calf_material" />
+            
+            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="feetball" material="feetball_material" />
+            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 0 0 -1.4957e-16" mesh="feetball" material="feetball_material" />
           </body>
         </body>
       </body>
-      <!-- Link hip_2 -->
+      
       <body name="hip_2" pos="-0.0959593 0.0235016 0.211818" quat="0.707107 6.30449e-17 0.707107 -3.13752e-16">
-        <!-- Joint from body to hip_2 -->
-        <joint axis="0 0 1" name="lb_hip" type="hinge"/>
-        <inertial pos="0.000604215 0.0147614 -0.0140306" mass="0.0618513" fullinertia="2.07031e-05 9.80606e-06 1.96171e-05 -4.47552e-07 -4.07427e-10 -1.46809e-08"/>
-        <!-- Part hip_part_2 -->
-        <geom type="mesh" class="visual" pos="0.000726996 0.0178352 -0.0133" quat="0.51015 -0.48964 0.51015 0.48964" mesh="hip_part" material="hip_part_material"/>
-        <geom type="mesh" class="collision" pos="0.000726996 0.0178352 -0.0133" quat="0.51015 -0.48964 0.51015 0.48964" mesh="hip_part" material="hip_part_material"/>
-        <!-- Part m18_metal_motor_adapter_l_4 -->
-        <geom type="mesh" class="visual" pos="2.77556e-17 0.04 -0.002" quat="0.707107 0 -0.707107 0" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <geom type="mesh" class="collision" pos="2.77556e-17 0.04 -0.002" quat="0.707107 0 -0.707107 0" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <!-- Part e19_sts3215_4 -->
-        <geom type="mesh" class="visual" pos="0.000524943 0.0127892 -0.0283" quat="0.48964 -0.51015 -0.48964 -0.51015" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <geom type="mesh" class="collision" pos="0.000524943 0.0127892 -0.0283" quat="0.48964 -0.51015 -0.48964 -0.51015" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <!-- Part sts3215_adapter_t_4 -->
-        <geom type="mesh" class="visual" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <geom type="mesh" class="collision" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <!-- Link thigh_left -->
+        
+        <joint axis="0 0 1" name="lb_hip" type="hinge" />
+        <inertial pos="0.000604215 0.0147614 -0.0140306" mass="0.0618513" fullinertia="2.07031e-05 9.80606e-06 1.96171e-05 -4.47552e-07 -4.07427e-10 -1.46809e-08" />
+        
+        <geom type="mesh" class="visual" pos="0.000726996 0.0178352 -0.0133" quat="0.51015 -0.48964 0.51015 0.48964" mesh="hip_part" material="hip_part_material" />
+        <geom type="mesh" class="collision" pos="0.000726996 0.0178352 -0.0133" quat="0.51015 -0.48964 0.51015 0.48964" mesh="hip_part" material="hip_part_material" />
+        
+        <geom type="mesh" class="visual" pos="2.77556e-17 0.04 -0.002" quat="0.707107 0 -0.707107 0" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        <geom type="mesh" class="collision" pos="2.77556e-17 0.04 -0.002" quat="0.707107 0 -0.707107 0" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        
+        <geom type="mesh" class="visual" pos="0.000524943 0.0127892 -0.0283" quat="0.48964 -0.51015 -0.48964 -0.51015" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        <geom type="mesh" class="collision" pos="0.000524943 0.0127892 -0.0283" quat="0.48964 -0.51015 -0.48964 -0.51015" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        
+        <geom type="mesh" class="visual" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        <geom type="mesh" class="collision" pos="0.0307604 0.0255695 -0.0358" quat="0.640163 -0.300318 -0.640163 -0.300318" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        
         <body name="thigh_left" pos="0.00196366 0.0480599 -0.0158318" quat="0.48964 0.51015 0.48964 -0.51015">
-          <!-- Joint from hip_2 to thigh_left -->
-          <joint axis="0 0 1" name="lb_thigh" type="hinge"/>
-          <inertial pos="0.0404876 0.0366175 -0.0125993" mass="0.138576" fullinertia="0.000157841 0.000160639 0.00029304 -0.000135086 -1.17115e-07 -7.07587e-08"/>
-          <!-- Part thigh_left -->
-          <geom type="mesh" class="visual" pos="0.0395024 0.0389315 -0.00955" quat="5.36068e-17 -0.308747 0.951144 -5.81323e-17" mesh="thigh_left" material="thigh_left_material"/>
-          <geom type="mesh" class="collision" pos="0.0395024 0.0389315 -0.00955" quat="5.36068e-17 -0.308747 0.951144 -5.81323e-17" mesh="thigh_left" material="thigh_left_material"/>
-          <!-- Part m18_metal_motor_adapter_l_5 -->
-          <geom type="mesh" class="visual" pos="-2.77556e-17 -0.04 -0.002" quat="9.89361e-17 0.707107 2.22045e-16 0.707107" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="-2.77556e-17 -0.04 -0.002" quat="9.89361e-17 0.707107 2.22045e-16 0.707107" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_5 -->
-          <geom type="mesh" class="visual" pos="0.0103597 0.00751777 -0.0283" quat="0.218317 -0.672561 -0.218317 -0.672561" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="0.0103597 0.00751777 -0.0283" quat="0.218317 -0.672561 -0.218317 -0.672561" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_5 -->
-          <geom type="mesh" class="visual" pos="0.0370636 -0.0150429 -0.0358" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="0.0370636 -0.0150429 -0.0358" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Part m18_metal_motor_adapter_l_6 -->
-          <geom type="mesh" class="visual" pos="0.118187 0.0713095 -0.0005" quat="0.451091 -0.544534 -0.451091 -0.544534" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="0.118187 0.0713095 -0.0005" quat="0.451091 -0.544534 -0.451091 -0.544534" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_6 -->
-          <geom type="mesh" class="visual" pos="0.071725 0.0681427 -0.0268" quat="0.624388 0.331872 -0.624388 0.331872" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="0.071725 0.0681427 -0.0268" quat="0.624388 0.331872 -0.624388 0.331872" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_6 -->
-          <geom type="mesh" class="visual" pos="0.115949 0.0637092 -0.0343" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="0.115949 0.0637092 -0.0343" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Link calf_2 -->
+          
+          <joint axis="0 0 1" name="lb_thigh" type="hinge" />
+          <inertial pos="0.0404876 0.0366175 -0.0125993" mass="0.138576" fullinertia="0.000157841 0.000160639 0.00029304 -0.000135086 -1.17115e-07 -7.07587e-08" />
+          
+          <geom type="mesh" class="visual" pos="0.0395024 0.0389315 -0.00955" quat="5.36068e-17 -0.308747 0.951144 -5.81323e-17" mesh="thigh_left" material="thigh_left_material" />
+          <geom type="mesh" class="collision" pos="0.0395024 0.0389315 -0.00955" quat="5.36068e-17 -0.308747 0.951144 -5.81323e-17" mesh="thigh_left" material="thigh_left_material" />
+          
+          <geom type="mesh" class="visual" pos="-2.77556e-17 -0.04 -0.002" quat="9.89361e-17 0.707107 2.22045e-16 0.707107" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="-2.77556e-17 -0.04 -0.002" quat="9.89361e-17 0.707107 2.22045e-16 0.707107" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="0.0103597 0.00751777 -0.0283" quat="0.218317 -0.672561 -0.218317 -0.672561" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="0.0103597 0.00751777 -0.0283" quat="0.218317 -0.672561 -0.218317 -0.672561" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="0.0370636 -0.0150429 -0.0358" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="0.0370636 -0.0150429 -0.0358" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
+          <geom type="mesh" class="visual" pos="0.118187 0.0713095 -0.0005" quat="0.451091 -0.544534 -0.451091 -0.544534" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="0.118187 0.0713095 -0.0005" quat="0.451091 -0.544534 -0.451091 -0.544534" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="0.071725 0.0681427 -0.0268" quat="0.624388 0.331872 -0.624388 0.331872" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="0.071725 0.0681427 -0.0268" quat="0.624388 0.331872 -0.624388 0.331872" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="0.115949 0.0637092 -0.0343" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="0.115949 0.0637092 -0.0343" quat="0.394945 -0.586531 -0.394945 -0.586531" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
           <body name="calf_2" pos="0.0788859 0.0787522 -0.0277" quat="2.76171e-17 0.512567 0.858647 -2.84479e-16">
-            <!-- Joint from thigh_left to calf_2 -->
-            <joint axis="0 0 1" name="lb_calf" type="hinge"/>
-            <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
-            <!-- Part calf_2 -->
-            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="calf" material="calf_material"/>
-            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="calf" material="calf_material"/>
-            <!-- Part feetball_2 -->
-            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="feetball" material="feetball_material"/>
-            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="feetball" material="feetball_material"/>
+            
+            <joint axis="0 0 1" name="lb_calf" type="hinge" />
+            <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10" />
+            
+            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="calf" material="calf_material" />
+            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="calf" material="calf_material" />
+            
+            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="feetball" material="feetball_material" />
+            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 -5.0307e-17 -4.17941e-16" mesh="feetball" material="feetball_material" />
           </body>
         </body>
       </body>
-      <!-- Link hip_3 -->
+      
       <body name="hip_3" pos="0.0700407 -0.0204975 0.211816" quat="9.81308e-17 -0.707107 -1.11022e-16 0.707107">
-        <!-- Joint from body to hip_3 -->
-        <joint axis="0 0 1" name="rf_hip" type="hinge"/>
-        <inertial pos="-0.000890738 0.0147468 -0.0151694" mass="0.0618513" fullinertia="2.06816e-05 9.82755e-06 1.96171e-05 6.58773e-07 -6.92425e-10 1.46702e-08"/>
-        <!-- Part hip_part_3 -->
-        <geom type="mesh" class="visual" pos="-0.00107318 0.0178177 -0.0159" quat="0.51488 -0.484663 -0.51488 -0.484663" mesh="hip_part" material="hip_part_material"/>
-        <geom type="mesh" class="collision" pos="-0.00107318 0.0178177 -0.0159" quat="0.51488 -0.484663 -0.51488 -0.484663" mesh="hip_part" material="hip_part_material"/>
-        <!-- Part m18_metal_motor_adapter_l_7 -->
-        <geom type="mesh" class="visual" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <geom type="mesh" class="collision" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <!-- Part e19_sts3215_7 -->
-        <geom type="mesh" class="visual" pos="-0.000773186 0.0127766 -0.0009" quat="0.484663 -0.51488 0.484663 0.51488" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <geom type="mesh" class="collision" pos="-0.000773186 0.0127766 -0.0009" quat="0.484663 -0.51488 0.484663 0.51488" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <!-- Part sts3215_adapter_t_7 -->
-        <geom type="mesh" class="visual" pos="0.04 6.93889e-18 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <geom type="mesh" class="collision" pos="0.04 6.93889e-18 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <!-- Link thigh_right_2 -->
+        
+        <joint axis="0 0 1" name="rf_hip" type="hinge" />
+        <inertial pos="-0.000890738 0.0147468 -0.0151694" mass="0.0618513" fullinertia="2.06816e-05 9.82755e-06 1.96171e-05 6.58773e-07 -6.92425e-10 1.46702e-08" />
+        
+        <geom type="mesh" class="visual" pos="-0.00107318 0.0178177 -0.0159" quat="0.51488 -0.484663 -0.51488 -0.484663" mesh="hip_part" material="hip_part_material" />
+        <geom type="mesh" class="collision" pos="-0.00107318 0.0178177 -0.0159" quat="0.51488 -0.484663 -0.51488 -0.484663" mesh="hip_part" material="hip_part_material" />
+        
+        <geom type="mesh" class="visual" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        <geom type="mesh" class="collision" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        
+        <geom type="mesh" class="visual" pos="-0.000773186 0.0127766 -0.0009" quat="0.484663 -0.51488 0.484663 0.51488" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        <geom type="mesh" class="collision" pos="-0.000773186 0.0127766 -0.0009" quat="0.484663 -0.51488 0.484663 0.51488" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        
+        <geom type="mesh" class="visual" pos="0.04 6.93889e-18 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        <geom type="mesh" class="collision" pos="0.04 6.93889e-18 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        
         <body name="thigh_right_2" pos="-0.00289652 0.0480127 -0.0133682" quat="0.484663 0.51488 -0.484663 0.51488">
-          <!-- Joint from hip_3 to thigh_right_2 -->
-          <joint axis="0 0 1" name="fr_thigh" type="hinge"/>
-          <inertial pos="0.0298701 -0.0457802 -0.0136558" mass="0.138576" fullinertia="0.000224398 9.40203e-05 0.000293425 0.000118552 1.26634e-06 -2.11655e-06"/>
-          <!-- Part thight_right_2 -->
-          <geom type="mesh" class="visual" pos="0.0283128 -0.0478153 -0.01105" quat="0.427559 5.78061e-17 8.32667e-17 0.903988" mesh="thight_right" material="thight_right_material"/>
-          <geom type="mesh" class="collision" pos="0.0283128 -0.0478153 -0.01105" quat="0.427559 5.78061e-17 8.32667e-17 0.903988" mesh="thight_right" material="thight_right_material"/>
-          <!-- Part m18_metal_motor_adapter_l_8 -->
-          <geom type="mesh" class="visual" pos="-0.04 -5.55112e-17 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="-0.04 -5.55112e-17 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_8 -->
-          <geom type="mesh" class="visual" pos="0.00812015 -0.0098946 -0.0283" quat="0.30233 0.639216 -0.30233 0.639216" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="0.00812015 -0.0098946 -0.0283" quat="0.30233 0.639216 -0.30233 0.639216" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_8 -->
-          <geom type="mesh" class="visual" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Part m18_metal_motor_adapter_l_9 -->
-          <geom type="mesh" class="visual" pos="0.0312341 -0.127436 -0.002" quat="0.235443 0.666758 -0.235443 0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="0.0312341 -0.127436 -0.002" quat="0.235443 0.666758 -0.235443 0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_9 -->
-          <geom type="mesh" class="visual" pos="0.0521051 -0.08423 -0.0283" quat="0.577006 -0.408735 -0.577006 -0.408735" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="0.0521051 -0.08423 -0.0283" quat="0.577006 -0.408735 -0.577006 -0.408735" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_9 -->
-          <geom type="mesh" class="visual" pos="0.025591 -0.121875 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="0.025591 -0.121875 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Link calf_3 -->
+          
+          <joint axis="0 0 1" name="fr_thigh" type="hinge" />
+          <inertial pos="0.0298701 -0.0457802 -0.0136558" mass="0.138576" fullinertia="0.000224398 9.40203e-05 0.000293425 0.000118552 1.26634e-06 -2.11655e-06" />
+          
+          <geom type="mesh" class="visual" pos="0.0283128 -0.0478153 -0.01105" quat="0.427559 5.78061e-17 8.32667e-17 0.903988" mesh="thight_right" material="thight_right_material" />
+          <geom type="mesh" class="collision" pos="0.0283128 -0.0478153 -0.01105" quat="0.427559 5.78061e-17 8.32667e-17 0.903988" mesh="thight_right" material="thight_right_material" />
+          
+          <geom type="mesh" class="visual" pos="-0.04 -5.55112e-17 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="-0.04 -5.55112e-17 -0.002" quat="0.5 0.5 -0.5 0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="0.00812015 -0.0098946 -0.0283" quat="0.30233 0.639216 -0.30233 0.639216" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="0.00812015 -0.0098946 -0.0283" quat="0.30233 0.639216 -0.30233 0.639216" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="-0.0307604 -0.0255695 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
+          <geom type="mesh" class="visual" pos="0.0312341 -0.127436 -0.002" quat="0.235443 0.666758 -0.235443 0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="0.0312341 -0.127436 -0.002" quat="0.235443 0.666758 -0.235443 0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="0.0521051 -0.08423 -0.0283" quat="0.577006 -0.408735 -0.577006 -0.408735" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="0.0521051 -0.08423 -0.0283" quat="0.577006 -0.408735 -0.577006 -0.408735" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="0.025591 -0.121875 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="0.025591 -0.121875 -0.0358" quat="0.300318 0.640163 -0.300318 0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
           <body name="calf_3" pos="0.0563514 -0.0963051 1.80411e-16" quat="0.364164 -1.34804e-16 1.11022e-16 -0.931335">
-            <!-- Joint from thigh_right_2 to calf_3 -->
-            <joint axis="0 0 1" name="fr_calf" type="hinge"/>
-            <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
-            <!-- Part calf_3 -->
-            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="calf" material="calf_material"/>
-            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="calf" material="calf_material"/>
-            <!-- Part feetball_3 -->
-            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="feetball" material="feetball_material"/>
-            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="feetball" material="feetball_material"/>
+            
+            <joint axis="0 0 1" name="fr_calf" type="hinge" />
+            <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10" />
+            
+            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="calf" material="calf_material" />
+            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="calf" material="calf_material" />
+            
+            <geom type="mesh" class="visual" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="feetball" material="feetball_material" />
+            <geom type="mesh" class="collision" pos="0.0525448 0.00628528 -0.017" quat="1 -0 2.22045e-16 -1.20294e-16" mesh="feetball" material="feetball_material" />
           </body>
         </body>
       </body>
-      <!-- Link hip_4 -->
+      
       <body name="hip_4" pos="0.0700407 0.0235132 0.211812" quat="9.81308e-17 -0.707107 -1.11022e-16 0.707107">
-        <!-- Joint from body to hip_4 -->
-        <joint axis="0 0 1" name="fl_hip" type="hinge"/>
-        <inertial pos="0.000500938 -0.0147652 -0.0151694" mass="0.0618513" fullinertia="2.07088e-05 9.80033e-06 1.96171e-05 3.7128e-07 3.04719e-10 -1.46834e-08"/>
-        <!-- Part hip_part_4 -->
-        <geom type="mesh" class="visual" pos="0.000602214 -0.0178398 -0.0159" quat="0.491421 0.508434 -0.491421 0.508434" mesh="hip_part" material="hip_part_material"/>
-        <geom type="mesh" class="collision" pos="0.000602214 -0.0178398 -0.0159" quat="0.491421 0.508434 -0.491421 0.508434" mesh="hip_part" material="hip_part_material"/>
-        <!-- Part m18_metal_motor_adapter_l_10 -->
-        <geom type="mesh" class="visual" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <geom type="mesh" class="collision" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-        <!-- Part e19_sts3215_10 -->
-        <geom type="mesh" class="visual" pos="0.000435464 -0.0127926 -0.0009" quat="0.508434 0.491421 0.508434 -0.491421" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <geom type="mesh" class="collision" pos="0.000435464 -0.0127926 -0.0009" quat="0.508434 0.491421 0.508434 -0.491421" mesh="e19_sts3215" material="e19_sts3215_material"/>
-        <!-- Part sts3215_adapter_t_10 -->
-        <geom type="mesh" class="visual" pos="0.04 0 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <geom type="mesh" class="collision" pos="0.04 0 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-        <!-- Link thigh_left_2 -->
+        
+        <joint axis="0 0 1" name="fl_hip" type="hinge" />
+        <inertial pos="0.000500938 -0.0147652 -0.0151694" mass="0.0618513" fullinertia="2.07088e-05 9.80033e-06 1.96171e-05 3.7128e-07 3.04719e-10 -1.46834e-08" />
+        
+        <geom type="mesh" class="visual" pos="0.000602214 -0.0178398 -0.0159" quat="0.491421 0.508434 -0.491421 0.508434" mesh="hip_part" material="hip_part_material" />
+        <geom type="mesh" class="collision" pos="0.000602214 -0.0178398 -0.0159" quat="0.491421 0.508434 -0.491421 0.508434" mesh="hip_part" material="hip_part_material" />
+        
+        <geom type="mesh" class="visual" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        <geom type="mesh" class="collision" pos="0.0251173 -0.0311307 -0.0272" quat="0.235443 0.666758 0.235443 -0.666758" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+        
+        <geom type="mesh" class="visual" pos="0.000435464 -0.0127926 -0.0009" quat="0.508434 0.491421 0.508434 -0.491421" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        <geom type="mesh" class="collision" pos="0.000435464 -0.0127926 -0.0009" quat="0.508434 0.491421 0.508434 -0.491421" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+        
+        <geom type="mesh" class="visual" pos="0.04 0 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        <geom type="mesh" class="collision" pos="0.04 0 0.0066" quat="0.5 0.5 0.5 -0.5" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+        
         <body name="thigh_left_2" pos="0.00162741 -0.0480725 -0.0133682" quat="0.508434 0.491421 0.508434 -0.491421">
-          <!-- Joint from hip_4 to thigh_left_2 -->
-          <joint axis="0 0 1" name="fl_thigh" type="hinge"/>
-          <inertial pos="-0.0291692 0.0461438 0.0125993" mass="0.138576" fullinertia="0.00022792 9.05604e-05 0.00029304 0.000116333 -9.38157e-08 9.96055e-08"/>
-          <!-- Part thigh_left_2 -->
-          <geom type="mesh" class="visual" pos="-0.0275989 0.0481083 0.00955" quat="0.900538 7.56072e-16 5.55112e-16 -0.434778" mesh="thigh_left" material="thigh_left_material"/>
-          <geom type="mesh" class="collision" pos="-0.0275989 0.0481083 0.00955" quat="0.900538 7.56072e-16 5.55112e-16 -0.434778" mesh="thigh_left" material="thigh_left_material"/>
-          <!-- Part m18_metal_motor_adapter_l_11 -->
-          <geom type="mesh" class="visual" pos="0.04 0 0.002" quat="0.5 0.5 0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="0.04 0 0.002" quat="0.5 0.5 0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_11 -->
-          <geom type="mesh" class="visual" pos="-0.00796078 0.0100233 0.0283" quat="0.307435 -0.636776 0.307435 0.636776" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="-0.00796078 0.0100233 0.0283" quat="0.307435 -0.636776 0.307435 0.636776" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_11 -->
-          <geom type="mesh" class="visual" pos="0.0307604 -0.0255695 0.0358" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="0.0307604 -0.0255695 0.0358" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Part m18_metal_motor_adapter_l_12 -->
-          <geom type="mesh" class="visual" pos="-0.0258782 0.124627 0.0005" quat="0.64993 0.278551 0.64993 -0.278551" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <geom type="mesh" class="collision" pos="-0.0258782 0.124627 0.0005" quat="0.64993 0.278551 0.64993 -0.278551" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material"/>
-          <!-- Part e19_sts3215_12 -->
-          <geom type="mesh" class="visual" pos="-0.0507951 0.0848985 0.0268" quat="0.573662 0.413415 0.573662 -0.413415" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <geom type="mesh" class="collision" pos="-0.0507951 0.0848985 0.0268" quat="0.573662 0.413415 0.573662 -0.413415" mesh="e19_sts3215" material="e19_sts3215_material"/>
-          <!-- Part sts3215_adapter_t_12 -->
-          <geom type="mesh" class="visual" pos="-0.024084 0.0714716 0.0343" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <geom type="mesh" class="collision" pos="-0.024084 0.0714716 0.0343" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material"/>
-          <!-- Link calf_4 -->
+          
+          <joint axis="0 0 1" name="fl_thigh" type="hinge" />
+          <inertial pos="-0.0291692 0.0461438 0.0125993" mass="0.138576" fullinertia="0.00022792 9.05604e-05 0.00029304 0.000116333 -9.38157e-08 9.96055e-08" />
+          
+          <geom type="mesh" class="visual" pos="-0.0275989 0.0481083 0.00955" quat="0.900538 7.56072e-16 5.55112e-16 -0.434778" mesh="thigh_left" material="thigh_left_material" />
+          <geom type="mesh" class="collision" pos="-0.0275989 0.0481083 0.00955" quat="0.900538 7.56072e-16 5.55112e-16 -0.434778" mesh="thigh_left" material="thigh_left_material" />
+          
+          <geom type="mesh" class="visual" pos="0.04 0 0.002" quat="0.5 0.5 0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="0.04 0 0.002" quat="0.5 0.5 0.5 -0.5" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="-0.00796078 0.0100233 0.0283" quat="0.307435 -0.636776 0.307435 0.636776" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="-0.00796078 0.0100233 0.0283" quat="0.307435 -0.636776 0.307435 0.636776" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="0.0307604 -0.0255695 0.0358" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="0.0307604 -0.0255695 0.0358" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
+          <geom type="mesh" class="visual" pos="-0.0258782 0.124627 0.0005" quat="0.64993 0.278551 0.64993 -0.278551" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          <geom type="mesh" class="collision" pos="-0.0258782 0.124627 0.0005" quat="0.64993 0.278551 0.64993 -0.278551" mesh="m18_metal_motor_adapter_l" material="m18_metal_motor_adapter_l_material" />
+          
+          <geom type="mesh" class="visual" pos="-0.0507951 0.0848985 0.0268" quat="0.573662 0.413415 0.573662 -0.413415" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          <geom type="mesh" class="collision" pos="-0.0507951 0.0848985 0.0268" quat="0.573662 0.413415 0.573662 -0.413415" mesh="e19_sts3215" material="e19_sts3215_material" mass="0.056" />
+          
+          <geom type="mesh" class="visual" pos="-0.024084 0.0714716 0.0343" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          <geom type="mesh" class="collision" pos="-0.024084 0.0714716 0.0343" quat="0.300318 0.640163 0.300318 -0.640163" mesh="sts3215_adapter_t" material="sts3215_adapter_t_material" />
+          
           <body name="calf_4" pos="-0.0548444 0.0970411 -0.004" quat="0.925012 6.2784e-16 -5.55112e-16 0.379939">
-            <!-- Joint from thigh_left_2 to calf_4 -->
-            <joint axis="0 0 1" name="fl_calf" type="hinge"/>
-            <inertial pos="0.058911 0.00988176 0.0184978" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
-            <!-- Part calf_4 -->
-            <geom type="mesh" class="visual" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="calf" material="calf_material"/>
-            <geom type="mesh" class="collision" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="calf" material="calf_material"/>
-            <!-- Part feetball_4 -->
-            <geom type="mesh" class="visual" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="feetball" material="feetball_material"/>
-            <geom type="mesh" class="collision" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="feetball" material="feetball_material"/>
+            
+            <joint axis="0 0 1" name="fl_calf" type="hinge" />
+            <inertial pos="0.058911 0.00988176 0.0184978" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10" />
+            
+            <geom type="mesh" class="visual" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="calf" material="calf_material" />
+            <geom type="mesh" class="collision" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="calf" material="calf_material" />
+            
+            <geom type="mesh" class="visual" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="feetball" material="feetball_material" />
+            <geom type="mesh" class="collision" pos="0.0525255 0.00627716 0.0185" quat="1 0 -1.73472e-17 -2.0727e-16" mesh="feetball" material="feetball_material" />
           </body>
         </body>
       </body>
     </body>
   </worldbody>
   <asset>
-    <mesh file="e19_sts3215.stl"/>
-    <mesh file="calf.stl"/>
-    <mesh file="side_body.stl"/>
-    <mesh file="back_plate_body.stl"/>
-    <mesh file="hip_part.stl"/>
-    <mesh file="thight_right.stl"/>
-    <mesh file="sts3215_adapter_t.stl"/>
-    <mesh file="bottom_body_cover.stl"/>
-    <mesh file="feetball.stl"/>
-    <mesh file="thigh_left.stl"/>
-    <mesh file="m18_metal_motor_adapter_l.stl"/>
-    <mesh file="top_body_cover.stl"/>
-    <mesh file="leg_limiter.stl"/>
-    <mesh file="front_plate_body.stl"/>
-    <mesh file="main_body.stl"/>
-    <material name="leg_limiter_material" rgba="0.647059 0.647059 0.647059 1"/>
-    <material name="main_body_material" rgba="0.972549 0.529412 0.00392157 1"/>
-    <material name="back_plate_body_material" rgba="0.615686 0.811765 0.929412 1"/>
-    <material name="side_body_material" rgba="0.980392 0.713725 0.00392157 1"/>
-    <material name="bottom_body_cover_material" rgba="0.498039 0.498039 0.498039 1"/>
-    <material name="top_body_cover_material" rgba="0.917647 0.917647 0.917647 1"/>
-    <material name="front_plate_body_material" rgba="0.768627 0.886275 0.952941 1"/>
-    <material name="hip_part_material" rgba="0.231373 0.380392 0.705882 1"/>
-    <material name="m18_metal_motor_adapter_l_material" rgba="0.917647 0.917647 0.917647 1"/>
-    <material name="e19_sts3215_material" rgba="0.768627 0.886275 0.952941 1"/>
-    <material name="sts3215_adapter_t_material" rgba="0.917647 0.917647 0.917647 1"/>
-    <material name="thight_right_material" rgba="0.498039 0.498039 0.498039 1"/>
-    <material name="calf_material" rgba="0.498039 0.498039 0.498039 1"/>
-    <material name="feetball_material" rgba="0.980392 0.713725 0.00392157 1"/>
-    <material name="thigh_left_material" rgba="0.980392 0.713725 0.00392157 1"/>
+    <mesh file="e19_sts3215.stl" />
+    <mesh file="calf.stl" />
+    <mesh file="side_body.stl" />
+    <mesh file="back_plate_body.stl" />
+    <mesh file="hip_part.stl" />
+    <mesh file="thight_right.stl" />
+    <mesh file="sts3215_adapter_t.stl" />
+    <mesh file="bottom_body_cover.stl" />
+    <mesh file="feetball.stl" />
+    <mesh file="thigh_left.stl" />
+    <mesh file="m18_metal_motor_adapter_l.stl" />
+    <mesh file="top_body_cover.stl" />
+    <mesh file="leg_limiter.stl" />
+    <mesh file="front_plate_body.stl" />
+    <mesh file="main_body.stl" />
+    <material name="leg_limiter_material" rgba="0.647059 0.647059 0.647059 1" />
+    <material name="main_body_material" rgba="0.972549 0.529412 0.00392157 1" />
+    <material name="back_plate_body_material" rgba="0.615686 0.811765 0.929412 1" />
+    <material name="side_body_material" rgba="0.980392 0.713725 0.00392157 1" />
+    <material name="bottom_body_cover_material" rgba="0.498039 0.498039 0.498039 1" />
+    <material name="top_body_cover_material" rgba="0.917647 0.917647 0.917647 1" />
+    <material name="front_plate_body_material" rgba="0.768627 0.886275 0.952941 1" />
+    <material name="hip_part_material" rgba="0.231373 0.380392 0.705882 1" />
+    <material name="m18_metal_motor_adapter_l_material" rgba="0.917647 0.917647 0.917647 1" />
+    <material name="e19_sts3215_material" rgba="0.768627 0.886275 0.952941 1" />
+    <material name="sts3215_adapter_t_material" rgba="0.917647 0.917647 0.917647 1" />
+    <material name="thight_right_material" rgba="0.498039 0.498039 0.498039 1" />
+    <material name="calf_material" rgba="0.498039 0.498039 0.498039 1" />
+    <material name="feetball_material" rgba="0.980392 0.713725 0.00392157 1" />
+    <material name="thigh_left_material" rgba="0.980392 0.713725 0.00392157 1" />
   </asset>
   <actuator>
-    <position class="robot_model" name="rb_hip" joint="rb_hip"/>
-    <position class="robot_model" name="rb_thigh" joint="rb_thigh"/>
-    <position class="robot_model" name="rb_calf" joint="rb_calf"/>
-    <position class="robot_model" name="lb_hip" joint="lb_hip"/>
-    <position class="robot_model" name="lb_thigh" joint="lb_thigh"/>
-    <position class="robot_model" name="lb_calf" joint="lb_calf"/>
-    <position class="robot_model" name="rf_hip" joint="rf_hip"/>
-    <position class="robot_model" name="fr_thigh" joint="fr_thigh"/>
-    <position class="robot_model" name="fr_calf" joint="fr_calf"/>
-    <position class="robot_model" name="fl_hip" joint="fl_hip"/>
-    <position class="robot_model" name="fl_thigh" joint="fl_thigh"/>
-    <position class="robot_model" name="fl_calf" joint="fl_calf"/>
+    <position class="robot_model" name="rb_hip" joint="rb_hip" />
+    <position class="robot_model" name="rb_thigh" joint="rb_thigh" />
+    <position class="robot_model" name="rb_calf" joint="rb_calf" />
+    <position class="robot_model" name="lb_hip" joint="lb_hip" />
+    <position class="robot_model" name="lb_thigh" joint="lb_thigh" />
+    <position class="robot_model" name="lb_calf" joint="lb_calf" />
+    <position class="robot_model" name="rf_hip" joint="rf_hip" />
+    <position class="robot_model" name="fr_thigh" joint="fr_thigh" />
+    <position class="robot_model" name="fr_calf" joint="fr_calf" />
+    <position class="robot_model" name="fl_hip" joint="fl_hip" />
+    <position class="robot_model" name="fl_thigh" joint="fl_thigh" />
+    <position class="robot_model" name="fl_calf" joint="fl_calf" />
   </actuator>
-  <equality/>
+  <equality />
 </mujoco>

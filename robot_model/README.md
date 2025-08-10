@@ -47,6 +47,7 @@ robot_model/
 │   └── ...                     # Other robot components
 ├── run_mujoco_viewer.py        # MuJoCo simulation launcher
 ├── decimate_simple.py          # Mesh optimization script
+├── update_servo_mass.py        # Script to update servo mass to 56g
 └── README.md                   # This file
 ```
 
@@ -91,6 +92,24 @@ This script automatically:
 - Creates backups of original files  
 - Decimates meshes to ~150k faces
 - Maintains mesh quality while ensuring MuJoCo compatibility
+
+### 4. Update Servo Mass Properties
+
+If you need to update the servo mass (e.g., after re-exporting from Onshape):
+
+```bash
+# Set all e19_sts3215 servo parts to 56g (0.056 kg)
+python3 update_servo_mass.py robot.xml
+
+# Or specify a custom mass in kg
+python3 update_servo_mass.py robot.xml --mass 0.050
+```
+
+The script:
+- Automatically creates a backup (`robot.xml.backup`)
+- Updates all 12 servo parts (24 geom elements: visual + collision)
+- Sets mass to 56g (0.056 kg) to match real Feetech SCS225-C006 servos
+- Can be re-run after URDF regeneration from CAD
 
 ## Robot Configuration
 
