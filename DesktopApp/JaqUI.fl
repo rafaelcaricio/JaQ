@@ -14,6 +14,24 @@ decl {\#include "JQLeg.h"} {public global
 decl {\#include <FL/Fl_Text_Display.H>} {public global
 }
 
+decl {extern void captureStandingPositionCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void moveToStandingPositionCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void saveCalibrationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void loadCalibrationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void resetCalibrationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern Fl_Text_Display *wCalibrationInfo;} {public global
+}
+
 Function {createMainWindow()} {open
 } {
   Fl_Window {} {
@@ -145,6 +163,40 @@ Function {createMainWindow()} {open
         label Position open
         xywh {0 70 650 270} hide
       } {}
+      Fl_Group {} {
+        label Calibration open
+        xywh {0 70 650 270} hide
+      } {
+        Fl_Button {} {
+          label {Capture Standing Position}
+          callback captureStandingPositionCB
+          tooltip {Capture the current servo positions as the standing position} xywh {50 90 250 30}
+        }
+        Fl_Button {} {
+          label {Move to Standing Position}
+          callback moveToStandingPositionCB
+          tooltip {Move the robot to the saved standing position} xywh {50 130 250 30}
+        }
+        Fl_Button {} {
+          label {Save Calibration}
+          callback saveCalibrationCB
+          tooltip {Save calibration data to file} xywh {350 90 250 30}
+        }
+        Fl_Button {} {
+          label {Load Calibration}
+          callback loadCalibrationCB
+          tooltip {Load calibration data from file} xywh {350 130 250 30}
+        }
+        Fl_Button {} {
+          label {Reset to Factory Defaults}
+          callback resetCalibrationCB
+          tooltip {Reset all calibration to factory defaults} xywh {200 180 250 30} color 1
+        }
+        Fl_Text_Display wCalibrationInfo {
+          label {Calibration Instructions:}
+          xywh {50 220 550 100} box DOWN_BOX color 23 labelfont 1 align 5 textfont 4 textsize 12
+        }
+      }
     }
     Fl_Value_Slider {wAngle[0]} {
       label Hip

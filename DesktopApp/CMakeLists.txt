@@ -49,16 +49,18 @@ set (sources
 	JaqUI.fl
 	SCServo.cpp
 	SCServo.h
-	"JQServo.cpp" 
-	"JQServo.h" 
-	"JQLeg.cpp" 
-	"JQLeg.h" 
-	"JQServoController.cpp" 
-	"JQServoController.h" 
-	"JQBot.cpp" 
-	"JQBot.h" 
-	"JQMisc.cpp" 
+	"JQServo.cpp"
+	"JQServo.h"
+	"JQLeg.cpp"
+	"JQLeg.h"
+	"JQServoController.cpp"
+	"JQServoController.h"
+	"JQBot.cpp"
+	"JQBot.h"
+	"JQMisc.cpp"
 	"JQMisc.h"
+	"JQCalibration.cpp"
+	"JQCalibration.h"
 	)
 
 #set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/app/Version.h PROPERTIES GENERATED TRUE)
