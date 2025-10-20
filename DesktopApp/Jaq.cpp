@@ -32,6 +32,7 @@
 #include "JQLeg.h"
 #include "JQBot.h"
 #include "JQCalibration.h"
+#include "JQAnimation.h"
 
 #include "SCServo.h"
 
@@ -48,21 +49,30 @@
 #include <cstring>
 #include <string>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
+#include <ctime>
 
 using namespace std;
 
 JQBot gBot;
 SCServo sc;
 JQCalibration gCalibration;
+JQAnimationPlayer gAnimationPlayer(gBot);
 
 int gAppWindowX = 0x7fffffff;
 int gAppWindowY = 0x7fffffff;
 
 const std::string CALIBRATION_FILE = "jaq_calibration.txt";
+const std::string ANIMATION_FILE = "jaq_animation.txt";
 
 // Terminal logging
 Fl_Text_Buffer* terminalBuffer = nullptr;
 Fl_Text_Buffer* calibrationInfoBuffer = nullptr;
+Fl_Text_Buffer* animationInfoBuffer = nullptr;
+
+// Animation timer tracking
+double gLastAnimationTime = 0.0;
 
 void logToTerminal(const std::string& message) {
     if (terminalBuffer && wTerminal) {
@@ -74,6 +84,62 @@ void logToTerminal(const std::string& message) {
     }
     // Also output to console
     std::cout << message << std::endl;
+}
+
+void updateAnimationInfo() {
+    if (!animationInfoBuffer || !wAnimationInfo) return;
+
+    std::ostringstream oss;
+
+    const JQAnimation* anim = gAnimationPlayer.getAnimation();
+    if (anim) {
+        oss << "Animation: " << anim->getName() << "\n";
+        oss << "Duration: " << anim->getDuration() << "s\n";
+        oss << "Keyframes: " << anim->getKeyframeCount() << "\n";
+        oss << "Loop: " << (anim->isLoop() ? "Yes" : "No") << "\n";
+        oss << "Current Time: " << std::fixed << std::setprecision(2)
+            << gAnimationPlayer.getCurrentTime() << "s\n";
+        oss << "Speed: " << gAnimationPlayer.getSpeed() << "x\n";
+        oss << "Status: " << (gAnimationPlayer.isPlaying() ? "PLAYING" :
+                              (gAnimationPlayer.isPaused() ? "PAUSED" : "STOPPED"));
+    } else {
+        oss << "No animation loaded.\n\n";
+        oss << "Click a preset button (Walk/Stand/Sit)\n";
+        oss << "or load from file to begin.";
+    }
+
+    animationInfoBuffer->text(oss.str().c_str());
+}
+
+// Timer callback for animation playback (called at ~30 FPS)
+void animationTimerCB(void*) {
+    static double lastTime = 0.0;
+    double currentTime = (double)clock() / CLOCKS_PER_SEC;
+    double deltaTime = currentTime - lastTime;
+
+    if (lastTime == 0.0) {
+        deltaTime = 1.0 / 30.0; // First frame
+    }
+
+    lastTime = currentTime;
+
+    // Update animation player
+    gAnimationPlayer.update(deltaTime);
+
+    // Update UI for all legs if animation is playing
+    if (gAnimationPlayer.isPlaying()) {
+        for (int i = 0; i < 4; i++) {
+            JQLeg& leg = gBot.leg((JQLegID)i);
+            updateLegAngleUI(&leg);
+            updateLegPositionUI(&leg);
+        }
+    }
+
+    // Update animation info display
+    updateAnimationInfo();
+
+    // Schedule next timer call
+    Fl::repeat_timeout(1.0 / 30.0, animationTimerCB);
 }
 
 
@@ -511,6 +577,173 @@ void resetCalibrationCB(Fl_Button*, void*)
 }
 
 
+// ---- Animation Callbacks ---------------------------------------------------
+
+void playAnimationCB(Fl_Button*, void*)
+{
+    if (!gAnimationPlayer.getAnimation()) {
+        logToTerminal("[ANIMATION] No animation loaded. Load an animation first.");
+        fl_alert("No animation loaded!\nPlease load an animation first.");
+        return;
+    }
+
+    logToTerminal("\n=== PLAYING ANIMATION ===");
+    gAnimationPlayer.play();
+    updateAnimationInfo();
+}
+
+void pauseAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== PAUSING ANIMATION ===");
+    gAnimationPlayer.pause();
+    updateAnimationInfo();
+}
+
+void stopAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== STOPPING ANIMATION ===");
+    gAnimationPlayer.stop();
+    updateAnimationInfo();
+}
+
+void loadWalkAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING WALK CYCLE ANIMATION ===");
+
+    JQAnimation walkAnim = JQAnimation::createWalkCycle();
+    gAnimationPlayer.setAnimation(walkAnim);
+
+    logToTerminal("Walk cycle animation loaded");
+    logToTerminal("Duration: " + std::to_string(walkAnim.getDuration()) + "s");
+    logToTerminal("Keyframes: " + std::to_string(walkAnim.getKeyframeCount()));
+    logToTerminal("Click 'Play' to start walking!");
+
+    updateAnimationInfo();
+}
+
+void loadStandAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING STANDING POSE ===");
+
+    JQAnimation standAnim = JQAnimation::createStandingPose();
+    gAnimationPlayer.setAnimation(standAnim);
+
+    logToTerminal("Standing pose loaded");
+
+    // Apply the pose immediately
+    gAnimationPlayer.play();
+    gAnimationPlayer.update(0.0);
+    gAnimationPlayer.stop();
+
+    // Update UI
+    for (int i = 0; i < 4; i++) {
+        JQLeg& leg = gBot.leg((JQLegID)i);
+        updateLegAngleUI(&leg);
+        updateLegPositionUI(&leg);
+    }
+
+    updateAnimationInfo();
+}
+
+void loadSitAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING SIT POSE ===");
+
+    JQAnimation sitAnim = JQAnimation::createSitPose();
+    gAnimationPlayer.setAnimation(sitAnim);
+
+    logToTerminal("Sit pose loaded");
+
+    // Apply the pose immediately
+    gAnimationPlayer.play();
+    gAnimationPlayer.update(0.0);
+    gAnimationPlayer.stop();
+
+    // Update UI
+    for (int i = 0; i < 4; i++) {
+        JQLeg& leg = gBot.leg((JQLegID)i);
+        updateLegAngleUI(&leg);
+        updateLegPositionUI(&leg);
+    }
+
+    updateAnimationInfo();
+}
+
+void captureKeyframeCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== CAPTURING KEYFRAME ===");
+
+    JQAnimation* anim = gAnimationPlayer.getAnimation();
+    if (!anim) {
+        logToTerminal("[ERROR] No animation loaded. Create or load an animation first.");
+        fl_alert("No animation loaded!\nPlease load an animation before capturing keyframes.");
+        return;
+    }
+
+    // Capture current state
+    JQKeyframe kf;
+    kf.captureFromBot(gBot);
+
+    // Set time to end of animation
+    double time = anim->getDuration();
+    const char* timeStr = fl_input("Enter keyframe time (seconds):", std::to_string(time).c_str());
+
+    if (timeStr) {
+        time = std::atof(timeStr);
+        kf.setTime(time);
+        anim->addKeyframe(kf);
+
+        logToTerminal("Keyframe captured at time: " + std::to_string(time) + "s");
+        logToTerminal("Total keyframes: " + std::to_string(anim->getKeyframeCount()));
+
+        updateAnimationInfo();
+    }
+}
+
+void saveAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== SAVING ANIMATION ===");
+
+    JQAnimation* anim = gAnimationPlayer.getAnimation();
+    if (!anim) {
+        logToTerminal("[ERROR] No animation loaded to save.");
+        fl_alert("No animation loaded to save!");
+        return;
+    }
+
+    if (anim->saveToFile(ANIMATION_FILE)) {
+        logToTerminal("Animation saved successfully to: " + ANIMATION_FILE);
+        fl_message("Animation saved to:\n%s", ANIMATION_FILE.c_str());
+    } else {
+        logToTerminal("[ERROR] Failed to save animation");
+        fl_alert("Failed to save animation!");
+    }
+}
+
+void loadAnimationFileCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING ANIMATION FROM FILE ===");
+
+    JQAnimation loadedAnim;
+    if (loadedAnim.loadFromFile(ANIMATION_FILE)) {
+        gAnimationPlayer.setAnimation(loadedAnim);
+        logToTerminal("Animation loaded successfully from: " + ANIMATION_FILE);
+        updateAnimationInfo();
+    } else {
+        logToTerminal("[ERROR] Failed to load animation from: " + ANIMATION_FILE);
+        fl_alert("Failed to load animation from:\n%s\n\nFile may not exist.", ANIMATION_FILE.c_str());
+    }
+}
+
+void animationSpeedCB(Fl_Value_Slider* w, void*)
+{
+    double speed = w->value();
+    gAnimationPlayer.setSpeed(speed);
+    logToTerminal("Animation speed set to: " + std::to_string(speed) + "x");
+    updateAnimationInfo();
+}
+
+
 int main(int argc, char** argv)
 {
     Fl_Window* win = createMainWindow();
@@ -534,6 +767,11 @@ int main(int argc, char** argv)
         "Calibration file: jaq_calibration.txt"
     );
 
+    // Initialize animation info buffer
+    animationInfoBuffer = new Fl_Text_Buffer();
+    wAnimationInfo->buffer(animationInfoBuffer);
+    updateAnimationInfo();
+
     // Load calibration data from last session
     loadCalibration();
 
@@ -551,6 +789,10 @@ int main(int argc, char** argv)
     logToTerminal("=== JAQ ROBOT CONTROL APPLICATION ===");
     logToTerminal("Enter serial port name and click 'Open' to connect");
     logToTerminal("Example ports: /dev/ttyUSB0, /dev/ttyACM0 (Linux/macOS)");
+    logToTerminal("\nAnimation tab: Create walking animations and poses!");
+
+    // Start animation timer
+    Fl::add_timeout(1.0 / 30.0, animationTimerCB);
 
     Fl::lock();
     Fl::run();
@@ -558,5 +800,6 @@ int main(int argc, char** argv)
     // Cleanup
     delete terminalBuffer;
     delete calibrationInfoBuffer;
+    delete animationInfoBuffer;
     return 0;
 }

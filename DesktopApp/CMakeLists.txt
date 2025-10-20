@@ -61,6 +61,8 @@ set (sources
 	"JQMisc.h"
 	"JQCalibration.cpp"
 	"JQCalibration.h"
+	"JQAnimation.cpp"
+	"JQAnimation.h"
 	)
 
 #set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/app/Version.h PROPERTIES GENERATED TRUE)

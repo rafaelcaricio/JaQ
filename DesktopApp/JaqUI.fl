@@ -32,6 +32,42 @@ decl {extern void resetCalibrationCB(Fl_Button*, void*);} {public global
 decl {extern Fl_Text_Display *wCalibrationInfo;} {public global
 }
 
+decl {extern void playAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void pauseAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void stopAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void loadWalkAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void loadStandAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void loadSitAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void captureKeyframeCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void saveAnimationCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void loadAnimationFileCB(Fl_Button*, void*);} {public global
+}
+
+decl {extern void animationSpeedCB(Fl_Value_Slider*, void*);} {public global
+}
+
+decl {extern Fl_Value_Slider *wAnimationSpeed;} {public global
+}
+
+decl {extern Fl_Text_Display *wAnimationInfo;} {public global
+}
+
 Function {createMainWindow()} {open
 } {
   Fl_Window {} {
@@ -195,6 +231,65 @@ Function {createMainWindow()} {open
         Fl_Text_Display wCalibrationInfo {
           label {Calibration Instructions:}
           xywh {50 220 550 100} box DOWN_BOX color 23 labelfont 1 align 5 textfont 4 textsize 12
+        }
+      }
+      Fl_Group {} {
+        label Animation open
+        xywh {0 70 650 270} hide
+      } {
+        Fl_Button {} {
+          label Play
+          callback playAnimationCB
+          tooltip {Play the loaded animation} xywh {50 85 80 30} color 2
+        }
+        Fl_Button {} {
+          label Pause
+          callback pauseAnimationCB
+          tooltip {Pause animation playback} xywh {135 85 80 30} color 3
+        }
+        Fl_Button {} {
+          label Stop
+          callback stopAnimationCB
+          tooltip {Stop animation and reset to start} xywh {220 85 80 30} color 1
+        }
+        Fl_Value_Slider wAnimationSpeed {
+          label {Speed:}
+          callback animationSpeedCB
+          tooltip {Animation playback speed multiplier} xywh {380 85 250 25} type Horizontal align 4 minimum 0.1 maximum 3 step 0.1 value 1
+        }
+        Fl_Button {} {
+          label {Walk Cycle}
+          callback loadWalkAnimationCB
+          tooltip {Load predefined walking animation} xywh {50 125 120 30}
+        }
+        Fl_Button {} {
+          label Stand
+          callback loadStandAnimationCB
+          tooltip {Load standing pose} xywh {175 125 120 30}
+        }
+        Fl_Button {} {
+          label Sit
+          callback loadSitAnimationCB
+          tooltip {Load sitting pose} xywh {300 125 120 30}
+        }
+        Fl_Button {} {
+          label {Capture Keyframe}
+          callback captureKeyframeCB
+          tooltip {Capture current position as a new keyframe} xywh {50 170 180 30} color 4
+        }
+        Fl_Button {} {
+          label {Save Animation}
+          callback saveAnimationCB
+          tooltip {Save current animation to file} xywh {240 170 180 30}
+        }
+        Fl_Button {} {
+          label {Load Animation}
+          callback loadAnimationFileCB
+          tooltip {Load animation from file} xywh {430 170 180 30}
+        }
+        Fl_Text_Display wAnimationInfo {
+          label {Animation Status:}
+          xywh {50 215 580 105} box DOWN_BOX color 23 labelfont 1 align 5 textfont 4 textsize 11
         }
       }
     }
