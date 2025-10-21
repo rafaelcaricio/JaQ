@@ -31,6 +31,8 @@
 #include "JQServo.h"
 #include "JQLeg.h"
 #include "JQBot.h"
+#include "JQCalibration.h"
+#include "JQAnimation.h"
 
 #include "SCServo.h"
 
@@ -47,17 +49,30 @@
 #include <cstring>
 #include <string>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
+#include <ctime>
 
 using namespace std;
 
 JQBot gBot;
 SCServo sc;
+JQCalibration gCalibration;
+JQAnimationPlayer gAnimationPlayer(gBot);
 
 int gAppWindowX = 0x7fffffff;
 int gAppWindowY = 0x7fffffff;
 
+const std::string CALIBRATION_FILE = "jaq_calibration.txt";
+const std::string ANIMATION_FILE = "jaq_animation.txt";
+
 // Terminal logging
 Fl_Text_Buffer* terminalBuffer = nullptr;
+Fl_Text_Buffer* calibrationInfoBuffer = nullptr;
+Fl_Text_Buffer* animationInfoBuffer = nullptr;
+
+// Animation timer tracking
+double gLastAnimationTime = 0.0;
 
 void logToTerminal(const std::string& message) {
     if (terminalBuffer && wTerminal) {
@@ -71,43 +86,89 @@ void logToTerminal(const std::string& message) {
     std::cout << message << std::endl;
 }
 
+void updateAnimationInfo() {
+    if (!animationInfoBuffer || !wAnimationInfo) return;
 
-// ---- Preferences -----------------------------------------------------------
+    std::ostringstream oss;
+
+    const JQAnimation* anim = gAnimationPlayer.getAnimation();
+    if (anim) {
+        oss << "Animation: " << anim->getName() << "\n";
+        oss << "Duration: " << anim->getDuration() << "s\n";
+        oss << "Keyframes: " << anim->getKeyframeCount() << "\n";
+        oss << "Loop: " << (anim->isLoop() ? "Yes" : "No") << "\n";
+        oss << "Current Time: " << std::fixed << std::setprecision(2)
+            << gAnimationPlayer.getCurrentTime() << "s\n";
+        oss << "Speed: " << gAnimationPlayer.getSpeed() << "x\n";
+        oss << "Status: " << (gAnimationPlayer.isPlaying() ? "PLAYING" :
+                              (gAnimationPlayer.isPaused() ? "PAUSED" : "STOPPED"));
+    } else {
+        oss << "No animation loaded.\n\n";
+        oss << "Click a preset button (Walk/Stand/Sit)\n";
+        oss << "or load from file to begin.";
+    }
+
+    animationInfoBuffer->text(oss.str().c_str());
+}
+
+// Timer callback for animation playback (called at ~30 FPS)
+void animationTimerCB(void*) {
+    static double lastTime = 0.0;
+    double currentTime = (double)clock() / CLOCKS_PER_SEC;
+    double deltaTime = currentTime - lastTime;
+
+    if (lastTime == 0.0) {
+        deltaTime = 1.0 / 30.0; // First frame
+    }
+
+    lastTime = currentTime;
+
+    // Update animation player
+    gAnimationPlayer.update(deltaTime);
+
+    // Update UI for all legs if animation is playing
+    if (gAnimationPlayer.isPlaying()) {
+        for (int i = 0; i < 4; i++) {
+            JQLeg& leg = gBot.leg((JQLegID)i);
+            updateLegAngleUI(&leg);
+            updateLegPositionUI(&leg);
+        }
+    }
+
+    // Update animation info display
+    updateAnimationInfo();
+
+    // Schedule next timer call
+    Fl::repeat_timeout(1.0 / 30.0, animationTimerCB);
+}
+
+
+// ---- Calibration -----------------------------------------------------------
 /**
- * Load calibration data and other preferences.
- * This function does not update the UI.
+ * Load calibration data from file.
+ * This function applies the calibration to all servos.
  */
 void loadCalibration()
 {
-#if 0
-    Fl_Preferences prefs(Fl_Preferences::USER, "matthiasm.com", "Jaq");
-    Fl_Preferences ui(prefs, "UI");
-    Fl_Preferences appWindow(ui, "appWindow");
-    appWindow.get("x", gAppWindowX, 0x7fffffff);
-    appWindow.get("y", gAppWindowY, 0x7fffffff);
-    //appWindow.get("w", gAppWindowW, 0x7fffffff);
-    //appWindow.get("h", gAppWindowH, 0x7fffffff);
-    Fl_Preferences calibration(prefs, "calibration");
-    for (int i = 1; i <= 12; i++) {
-        calibration.get(Fl_Preferences::Name(i), gServoCal[i], 0x7fffffff);
-        //gServo[i].setTrim(gServoCal[i], gServoDir[i]);
+    if (gCalibration.loadFromFile(CALIBRATION_FILE)) {
+        gCalibration.applyToBot(gBot);
+        logToTerminal("Calibration loaded and applied successfully");
+    } else {
+        logToTerminal("Using factory default calibration");
+        gCalibration.applyToBot(gBot);
     }
-#endif
 }
 
 /**
- * Save calibration data to the preferences database.
- * This function does not update the UI.
+ * Save calibration data to file.
  */
 void writeCalibration()
 {
-#if 0
-    Fl_Preferences prefs(Fl_Preferences::USER, "matthiasm.com", "Jaq");
-    Fl_Preferences calibration(prefs, "calibration");
-    for (int i = 1; i <= 12; i++) {
-        calibration.set(Fl_Preferences::Name(i), gServoCal[i]);
+    if (gCalibration.saveToFile(CALIBRATION_FILE)) {
+        logToTerminal("Calibration saved successfully");
+    } else {
+        logToTerminal("ERROR: Failed to save calibration");
     }
-#endif
 }
 
 
@@ -396,6 +457,293 @@ void setAllZCB(Fl_Value_Slider* w, void*)
     Fl::flush(); // FIXME: ouch!
 }
 
+
+// ---- Calibration Callbacks -------------------------------------------------
+
+void captureStandingPositionCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== CAPTURING STANDING POSITION ===");
+
+    if (!sc.isOpen()) {
+        logToTerminal("[ERROR] Serial port not open. Please connect first.");
+        fl_alert("Serial port not open!\nPlease connect to the robot first.");
+        return;
+    }
+
+    // First read all current servo positions
+    logToTerminal("Reading current servo positions...");
+    int responseCount = 0;
+
+    for (int i = 0; i < 12; i++) {
+        JQServo& servo = gBot.servo((JQServoID)i);
+        int pos = servo.requestAngle();
+        if (pos != -1) {
+            servo.setAngleRaw(pos, false);
+            responseCount++;
+        }
+    }
+
+    logToTerminal(std::string("Read ") + std::to_string(responseCount) + "/12 servo positions");
+
+    if (responseCount < 12) {
+        logToTerminal("[WARNING] Not all servos responded. Standing position may be incomplete.");
+    }
+
+    // Capture the standing position
+    gCalibration.captureStandingPosition(gBot);
+    logToTerminal("Standing position captured successfully");
+    logToTerminal("Remember to save calibration to make this permanent!");
+
+    fl_message("Standing position captured!\n\nRemember to click 'Save Calibration' to save this to file.");
+}
+
+void moveToStandingPositionCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== MOVING TO STANDING POSITION ===");
+
+    if (!sc.isOpen()) {
+        logToTerminal("[ERROR] Serial port not open. Please connect first.");
+        fl_alert("Serial port not open!\nPlease connect to the robot first.");
+        return;
+    }
+
+    // Move to standing position
+    gCalibration.moveToStandingPosition(gBot);
+
+    // Send all angles to the servos
+    for (int i = 0; i < 12; i++) {
+        gBot.servo((JQServoID)i).sendAngle();
+    }
+
+    // Update UI
+    for (int i = 0; i < 4; i++) {
+        JQLeg& leg = gBot.leg((JQLegID)i);
+        updateLegAngleUI(&leg);
+        updateLegPositionUI(&leg);
+    }
+
+    logToTerminal("Robot moved to standing position");
+}
+
+void saveCalibrationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== SAVING CALIBRATION ===");
+    writeCalibration();
+    fl_message("Calibration saved to:\n%s", CALIBRATION_FILE.c_str());
+}
+
+void loadCalibrationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING CALIBRATION ===");
+    loadCalibration();
+
+    // Update UI with new calibration
+    for (int i = 0; i < 4; i++) {
+        JQLeg& leg = gBot.leg((JQLegID)i);
+        leg.updatePositionFromAngles();
+        updateLegAngleUI(&leg);
+        updateLegPositionUI(&leg);
+    }
+
+    fl_message("Calibration loaded from:\n%s", CALIBRATION_FILE.c_str());
+}
+
+void resetCalibrationCB(Fl_Button*, void*)
+{
+    int result = fl_choice(
+        "This will reset all calibration data to factory defaults.\n"
+        "Any unsaved changes will be lost!\n\n"
+        "Are you sure you want to continue?",
+        "Cancel", "Reset to Defaults", nullptr
+    );
+
+    if (result == 1) {
+        logToTerminal("\n=== RESETTING TO FACTORY DEFAULTS ===");
+        gCalibration.setFactoryDefaults();
+        gCalibration.applyToBot(gBot);
+
+        // Update UI
+        for (int i = 0; i < 4; i++) {
+            JQLeg& leg = gBot.leg((JQLegID)i);
+            leg.updatePositionFromAngles();
+            updateLegAngleUI(&leg);
+            updateLegPositionUI(&leg);
+        }
+
+        logToTerminal("Calibration reset to factory defaults");
+        logToTerminal("Remember to save calibration if you want to keep these defaults!");
+        fl_message("Calibration reset to factory defaults.\n\nRemember to save if you want to keep this!");
+    }
+}
+
+
+// ---- Animation Callbacks ---------------------------------------------------
+
+void playAnimationCB(Fl_Button*, void*)
+{
+    if (!gAnimationPlayer.getAnimation()) {
+        logToTerminal("[ANIMATION] No animation loaded. Load an animation first.");
+        fl_alert("No animation loaded!\nPlease load an animation first.");
+        return;
+    }
+
+    logToTerminal("\n=== PLAYING ANIMATION ===");
+    gAnimationPlayer.play();
+    updateAnimationInfo();
+}
+
+void pauseAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== PAUSING ANIMATION ===");
+    gAnimationPlayer.pause();
+    updateAnimationInfo();
+}
+
+void stopAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== STOPPING ANIMATION ===");
+    gAnimationPlayer.stop();
+    updateAnimationInfo();
+}
+
+void loadWalkAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING WALK CYCLE ANIMATION ===");
+
+    JQAnimation walkAnim = JQAnimation::createWalkCycle();
+    gAnimationPlayer.setAnimation(walkAnim);
+
+    logToTerminal("Walk cycle animation loaded");
+    logToTerminal("Duration: " + std::to_string(walkAnim.getDuration()) + "s");
+    logToTerminal("Keyframes: " + std::to_string(walkAnim.getKeyframeCount()));
+    logToTerminal("Click 'Play' to start walking!");
+
+    updateAnimationInfo();
+}
+
+void loadStandAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING STANDING POSE ===");
+
+    JQAnimation standAnim = JQAnimation::createStandingPose();
+    gAnimationPlayer.setAnimation(standAnim);
+
+    logToTerminal("Standing pose loaded");
+
+    // Apply the pose immediately
+    gAnimationPlayer.play();
+    gAnimationPlayer.update(0.0);
+    gAnimationPlayer.stop();
+
+    // Update UI
+    for (int i = 0; i < 4; i++) {
+        JQLeg& leg = gBot.leg((JQLegID)i);
+        updateLegAngleUI(&leg);
+        updateLegPositionUI(&leg);
+    }
+
+    updateAnimationInfo();
+}
+
+void loadSitAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING SIT POSE ===");
+
+    JQAnimation sitAnim = JQAnimation::createSitPose();
+    gAnimationPlayer.setAnimation(sitAnim);
+
+    logToTerminal("Sit pose loaded");
+
+    // Apply the pose immediately
+    gAnimationPlayer.play();
+    gAnimationPlayer.update(0.0);
+    gAnimationPlayer.stop();
+
+    // Update UI
+    for (int i = 0; i < 4; i++) {
+        JQLeg& leg = gBot.leg((JQLegID)i);
+        updateLegAngleUI(&leg);
+        updateLegPositionUI(&leg);
+    }
+
+    updateAnimationInfo();
+}
+
+void captureKeyframeCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== CAPTURING KEYFRAME ===");
+
+    JQAnimation* anim = gAnimationPlayer.getAnimation();
+    if (!anim) {
+        logToTerminal("[ERROR] No animation loaded. Create or load an animation first.");
+        fl_alert("No animation loaded!\nPlease load an animation before capturing keyframes.");
+        return;
+    }
+
+    // Capture current state
+    JQKeyframe kf;
+    kf.captureFromBot(gBot);
+
+    // Set time to end of animation
+    double time = anim->getDuration();
+    const char* timeStr = fl_input("Enter keyframe time (seconds):", std::to_string(time).c_str());
+
+    if (timeStr) {
+        time = std::atof(timeStr);
+        kf.setTime(time);
+        anim->addKeyframe(kf);
+
+        logToTerminal("Keyframe captured at time: " + std::to_string(time) + "s");
+        logToTerminal("Total keyframes: " + std::to_string(anim->getKeyframeCount()));
+
+        updateAnimationInfo();
+    }
+}
+
+void saveAnimationCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== SAVING ANIMATION ===");
+
+    JQAnimation* anim = gAnimationPlayer.getAnimation();
+    if (!anim) {
+        logToTerminal("[ERROR] No animation loaded to save.");
+        fl_alert("No animation loaded to save!");
+        return;
+    }
+
+    if (anim->saveToFile(ANIMATION_FILE)) {
+        logToTerminal("Animation saved successfully to: " + ANIMATION_FILE);
+        fl_message("Animation saved to:\n%s", ANIMATION_FILE.c_str());
+    } else {
+        logToTerminal("[ERROR] Failed to save animation");
+        fl_alert("Failed to save animation!");
+    }
+}
+
+void loadAnimationFileCB(Fl_Button*, void*)
+{
+    logToTerminal("\n=== LOADING ANIMATION FROM FILE ===");
+
+    JQAnimation loadedAnim;
+    if (loadedAnim.loadFromFile(ANIMATION_FILE)) {
+        gAnimationPlayer.setAnimation(loadedAnim);
+        logToTerminal("Animation loaded successfully from: " + ANIMATION_FILE);
+        updateAnimationInfo();
+    } else {
+        logToTerminal("[ERROR] Failed to load animation from: " + ANIMATION_FILE);
+        fl_alert("Failed to load animation from:\n%s\n\nFile may not exist.", ANIMATION_FILE.c_str());
+    }
+}
+
+void animationSpeedCB(Fl_Value_Slider* w, void*)
+{
+    double speed = w->value();
+    gAnimationPlayer.setSpeed(speed);
+    logToTerminal("Animation speed set to: " + std::to_string(speed) + "x");
+    updateAnimationInfo();
+}
+
+
 int main(int argc, char** argv)
 {
     Fl_Window* win = createMainWindow();
@@ -405,8 +753,27 @@ int main(int argc, char** argv)
     terminalBuffer = new Fl_Text_Buffer();
     wTerminal->buffer(terminalBuffer);
 
-    // load calibration data from last session
-    //loadCalibration();
+    // Initialize calibration info buffer
+    calibrationInfoBuffer = new Fl_Text_Buffer();
+    wCalibrationInfo->buffer(calibrationInfoBuffer);
+    calibrationInfoBuffer->text(
+        "CALIBRATION WORKFLOW:\n\n"
+        "1. Connect to robot and move it to desired standing position\n"
+        "2. Click 'Capture Standing Position' to save current pose\n"
+        "3. Click 'Save Calibration' to write to file\n"
+        "4. Use 'Move to Standing Position' to test saved pose\n"
+        "5. Use 'Load Calibration' to reload from file\n"
+        "6. Use 'Reset to Factory Defaults' to undo changes\n\n"
+        "Calibration file: jaq_calibration.txt"
+    );
+
+    // Initialize animation info buffer
+    animationInfoBuffer = new Fl_Text_Buffer();
+    wAnimationInfo->buffer(animationInfoBuffer);
+    updateAnimationInfo();
+
+    // Load calibration data from last session
+    loadCalibration();
 
     for (int i = 0; i < 4; i++) {
         JQLeg& leg = gBot.leg((JQLegID)i);
@@ -417,16 +784,22 @@ int main(int argc, char** argv)
 
     win->show(argc, argv);
     win->callback(quitCB);
-    
+
     // Welcome message
     logToTerminal("=== JAQ ROBOT CONTROL APPLICATION ===");
     logToTerminal("Enter serial port name and click 'Open' to connect");
     logToTerminal("Example ports: /dev/ttyUSB0, /dev/ttyACM0 (Linux/macOS)");
-    
+    logToTerminal("\nAnimation tab: Create walking animations and poses!");
+
+    // Start animation timer
+    Fl::add_timeout(1.0 / 30.0, animationTimerCB);
+
     Fl::lock();
     Fl::run();
-    
+
     // Cleanup
     delete terminalBuffer;
+    delete calibrationInfoBuffer;
+    delete animationInfoBuffer;
     return 0;
 }
