@@ -10,19 +10,46 @@ The model includes:
 - **Physics-ready meshes** optimized for MuJoCo (face count < 200k per mesh)
 - **Complete scene** with floor and lighting for simulation
 
-## Prerequisites
+## Quick Start
 
-### Required Software
+### 1. Set up Python Environment
+
+**Requirements:** Python 3.12 (MuJoCo doesn't support Python 3.13t yet)
+
 ```bash
-# Install onshape-to-robot
-pip install onshape-to-robot
+# From project root directory
+cd /path/to/JaQ_robotdog
 
-# Install MuJoCo Python bindings
-pip install mujoco
+# Create virtual environment with Python 3.12
+python3.12 -m venv .venv
 
-# Install mesh processing tools (for mesh optimization)
-pip install pymeshlab
+# Activate the virtual environment
+source .venv/bin/activate
+
+# Install dependencies
+pip install mujoco pymeshlab
 ```
+
+### 2. Run the Simulation
+
+```bash
+cd robot_model
+
+# On macOS, use mjpython (required for GUI on Apple Silicon)
+../.venv/bin/mjpython run_mujoco_viewer.py
+
+# On Linux, regular python works
+../.venv/bin/python run_mujoco_viewer.py
+```
+
+### Viewer Controls
+- **Left mouse**: Rotate view
+- **Right mouse**: Zoom
+- **Middle mouse**: Pan view
+- **Spacebar**: Pause/resume simulation
+- **Esc**: Exit viewer
+
+## Prerequisites (for re-exporting from Onshape)
 
 ### Onshape API Setup
 1. Create Onshape API credentials at [dev.onshape.com](https://dev.onshape.com)
@@ -31,6 +58,11 @@ pip install pymeshlab
    export ONSHAPE_ACCESS_KEY="your_access_key"
    export ONSHAPE_SECRET_KEY="your_secret_key"
    ```
+
+### Additional Tools
+```bash
+pip install onshape-to-robot
+```
 
 ## Files Structure
 
@@ -53,7 +85,22 @@ robot_model/
 
 ## Usage
 
-### 1. Export from Onshape (if needed)
+### Running the Simulation
+
+From the `robot_model` directory:
+
+```bash
+# Activate virtual environment (if not already active)
+source ../.venv/bin/activate
+
+# Run simulation with MuJoCo viewer (macOS)
+mjpython run_mujoco_viewer.py
+
+# Or using explicit path
+../.venv/bin/mjpython run_mujoco_viewer.py
+```
+
+### Export from Onshape (if needed)
 
 If you need to re-export the model from Onshape:
 
@@ -64,34 +111,39 @@ onshape-to-robot config.json
 
 **Important**: The `config.json` must have `"output_format": "mujoco"` for MuJoCo export.
 
-### 2. Run MuJoCo Simulation
+### Mesh Optimization (after Onshape export)
+
+MuJoCo has a **200,000 face limit** per mesh. After exporting from Onshape, some meshes
+(especially `main_body.stl`) may exceed this limit. Use the decimation script to fix:
 
 ```bash
-# Launch MuJoCo viewer with physics simulation
-mjpython run_mujoco_viewer.py
+cd robot_model
+
+# Check all meshes and show face counts
+python decimate_simple.py --check
+
+# Example output:
+# File                                         Faces Status
+# ----------------------------------------------------------------------
+# main_body.stl                              203,552 EXCEEDS LIMIT!
+# calf.stl                                    85,942 OK
+# ...
+
+# Automatically fix all meshes exceeding the limit
+python decimate_simple.py
+
+# Or decimate a specific file
+python decimate_simple.py --file assets/main_body.stl
+
+# Specify custom target face count (default: 150,000)
+python decimate_simple.py --target 100000
 ```
 
-**Viewer Controls:**
-- **Left mouse**: Rotate view
-- **Right mouse**: Zoom
-- **Middle mouse**: Pan view
-- **Spacebar**: Pause/resume simulation
-- **Esc**: Exit viewer
-
-### 3. Mesh Optimization (if needed)
-
-If you get face count errors, use the mesh decimation script:
-
-```bash
-# Reduce mesh complexity for MuJoCo compatibility
-python3 decimate_simple.py
-```
-
-This script automatically:
-- Identifies STL files with >200k faces
-- Creates backups of original files  
-- Decimates meshes to ~150k faces
-- Maintains mesh quality while ensuring MuJoCo compatibility
+The script automatically:
+- Scans all STL files in `assets/`
+- Creates backups (`*_original.stl`) before modifying
+- Decimates to 150,000 faces (safe margin under 200k limit)
+- Uses quadric edge collapse for quality preservation
 
 ### 4. Update Servo Mass Properties
 
@@ -132,8 +184,11 @@ The robot has 12 degrees of freedom:
 | `dof_br_calf` | Revolute | Unlimited | Back-right calf |
 
 ### Physical Properties
-- **Total bodies**: 13 (body + 12 leg segments)
-- **Servo model**: Feetech SCS225-C006
+- **Total bodies**: 14 (world + body + 12 leg segments)
+- **Total mass**: ~1.35 kg (including 12 servos at 56g each)
+- **Servo model**: Feetech STS3215 (56g each)
+- **Degrees of freedom**: 18 (6 floating base + 12 joints)
+- **Actuators**: 12 position-controlled joints
 - **Communication**: SCServo protocol via USB serial
 - **Real hardware baud rate**: 1,000,000 (1M baud)
 
@@ -141,23 +196,46 @@ The robot has 12 degrees of freedom:
 
 ### Common Issues
 
+**Error: "ModuleNotFoundError: No module named 'mujoco'"**
+```bash
+# Solution: Ensure virtual environment is activated and mujoco is installed
+source ../.venv/bin/activate
+pip install mujoco
+```
+
+**Error: "MUJOCO_PATH environment variable is not set" (Python 3.13t)**
+```bash
+# Solution: Use Python 3.12 instead of Python 3.13t (free-threading)
+# MuJoCo doesn't have pre-built wheels for Python 3.13t
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install mujoco
+```
+
 **Error: "No such file or directory: './scene.xml'"**
 ```bash
-# Solution: Re-export with correct format
-# Ensure config.json has "output_format": "mujoco"
-onshape-to-robot config.json
+# Solution: Run from robot_model directory
+cd robot_model
+../.venv/bin/mjpython run_mujoco_viewer.py
 ```
 
 **Error: "number of faces should be between 1 and 200000"**
 ```bash
-# Solution: Decimate oversized meshes
-python3 decimate_simple.py
+# Solution: Check which meshes exceed the limit and decimate them
+cd robot_model
+source ../.venv/bin/activate
+
+# Check all meshes
+python decimate_simple.py --check
+
+# Fix all meshes that exceed the limit
+python decimate_simple.py
 ```
 
 **Error: "launch_passive requires mjpython on macOS"**
 ```bash
-# Solution: Use mjpython instead of python3
-mjpython run_mujoco_viewer.py
+# Solution: Use mjpython instead of python (required on Apple Silicon)
+../.venv/bin/mjpython run_mujoco_viewer.py
 ```
 
 ### Onshape Export Issues

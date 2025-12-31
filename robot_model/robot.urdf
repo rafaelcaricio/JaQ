@@ -1,0 +1,1213 @@
+<?xml version="1.0" ?>
+<!-- Generated using onshape-to-robot -->
+<!-- Onshape https://cad.onshape.com/documents/c7aa1cec3b75e17848f0e408/w/18a15db6af647b599d83f4ff/e/f5586ffabcd4b307edd9fd19 -->
+<robot name="robot_model">
+  <!-- Link body -->
+  <link name="body">
+    <inertial>
+      <origin xyz="-0.0129593 0.00150249 0.21074" rpy="0 0 0"/>
+      <mass value="0.392583"/>
+      <inertia ixx="0.000533347" ixy="2.22879e-12" ixz="1.36431e-06" iyy="0.00223769" iyz="8.65563e-13" izz="0.00238922"/>
+    </inertial>
+    <!-- Part leg_limiter -->
+    <visual>
+      <origin xyz="0.0870407 0.00150249 0.230818" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+      <material name="leg_limiter_material">
+        <color rgba="0.647059 0.647059 0.647059 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0870407 0.00150249 0.230818" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part main_body -->
+    <visual>
+      <origin xyz="-0.0129593 0.00150249 0.213318" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/main_body.stl"/>
+      </geometry>
+      <material name="main_body_material">
+        <color rgba="0.972549 0.529412 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0129593 0.00150249 0.213318" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/main_body.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part leg_limiter_2 -->
+    <visual>
+      <origin xyz="-0.112959 0.00150249 0.230818" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+      <material name="leg_limiter_2_material">
+        <color rgba="0.647059 0.647059 0.647059 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.112959 0.00150249 0.230818" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part leg_limiter_3 -->
+    <visual>
+      <origin xyz="-0.112959 0.00150249 0.190818" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+      <material name="leg_limiter_3_material">
+        <color rgba="0.647059 0.647059 0.647059 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.112959 0.00150249 0.190818" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part back_plate_body -->
+    <visual>
+      <origin xyz="-0.0909593 0.00150249 0.210818" rpy="-1.5708 -0 3.14159"/>
+      <geometry>
+        <mesh filename="package://assets/back_plate_body.stl"/>
+      </geometry>
+      <material name="back_plate_body_material">
+        <color rgba="0.615686 0.811765 0.929412 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0909593 0.00150249 0.210818" rpy="-1.5708 -0 3.14159"/>
+      <geometry>
+        <mesh filename="package://assets/back_plate_body.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part leg_limiter_4 -->
+    <visual>
+      <origin xyz="0.0870407 0.00150249 0.190818" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+      <material name="leg_limiter_4_material">
+        <color rgba="0.647059 0.647059 0.647059 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0870407 0.00150249 0.190818" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/leg_limiter.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part side_body -->
+    <visual>
+      <origin xyz="-0.0129593 -0.0444975 0.213318" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/side_body.stl"/>
+      </geometry>
+      <material name="side_body_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0129593 -0.0444975 0.213318" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/side_body.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part side_body_2 -->
+    <visual>
+      <origin xyz="-0.0129593 0.0475025 0.213318" rpy="-1.5708 -0 3.14159"/>
+      <geometry>
+        <mesh filename="package://assets/side_body.stl"/>
+      </geometry>
+      <material name="side_body_2_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0129593 0.0475025 0.213318" rpy="-1.5708 -0 3.14159"/>
+      <geometry>
+        <mesh filename="package://assets/side_body.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part bottom_body_cover -->
+    <visual>
+      <origin xyz="-0.0129593 0.00150249 0.192318" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/bottom_body_cover.stl"/>
+      </geometry>
+      <material name="bottom_body_cover_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0129593 0.00150249 0.192318" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/bottom_body_cover.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part top_body_cover -->
+    <visual>
+      <origin xyz="-0.0129593 0.00150249 0.226818" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/top_body_cover.stl"/>
+      </geometry>
+      <material name="top_body_cover_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0129593 0.00150249 0.226818" rpy="1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/top_body_cover.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part front_plate_body -->
+    <visual>
+      <origin xyz="0.0650407 0.00150249 0.210818" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/front_plate_body.stl"/>
+      </geometry>
+      <material name="front_plate_body_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0650407 0.00150249 0.210818" rpy="-1.5708 -0 0"/>
+      <geometry>
+        <mesh filename="package://assets/front_plate_body.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link hip -->
+  <link name="hip">
+    <inertial>
+      <origin xyz="-0.00125344 -0.0147205 -0.0140306" rpy="0 0 0"/>
+      <mass value="0.0618513"/>
+      <inertia ixx="2.06426e-05" ixy="-9.25048e-07" ixz="1.0533e-09" iyy="9.86654e-06" iyz="1.46487e-08" izz="1.96171e-05"/>
+    </inertial>
+    <!-- Part hip_part -->
+    <visual>
+      <origin xyz="-0.00151141 -0.0177859 -0.0133" rpy="1.65585 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+      <material name="hip_part_material">
+        <color rgba="0.231373 0.380392 0.705882 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.00151141 -0.0177859 -0.0133" rpy="1.65585 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l -->
+    <visual>
+      <origin xyz="0.04 0 -0.002" rpy="-1.5708 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.04 0 -0.002" rpy="-1.5708 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215 -->
+    <visual>
+      <origin xyz="-0.00108743 -0.0127537 -0.0283" rpy="1.48574 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.00108743 -0.0127537 -0.0283" rpy="1.48574 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t -->
+    <visual>
+      <origin xyz="0.0307604 0.0255695 -0.0358" rpy="-0.877291 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0307604 0.0255695 -0.0358" rpy="-0.877291 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link thigh_right -->
+  <link name="thigh_right">
+    <inertial>
+      <origin xyz="0.0192625 -0.0511567 -0.0136558" rpy="0 0 0"/>
+      <mass value="0.138576"/>
+      <inertia ixx="0.000268364" ixy="7.9933e-05" ixz="7.78632e-07" iyy="5.00543e-05" iyz="-2.34032e-06" izz="0.000293425"/>
+    </inertial>
+    <!-- Part thight_right -->
+    <visual>
+      <origin xyz="0.0173019 -0.0528068 -0.01105" rpy="4.20698e-17 1.4909e-16 2.04002"/>
+      <geometry>
+        <mesh filename="package://assets/thight_right.stl"/>
+      </geometry>
+      <material name="thight_right_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0173019 -0.0528068 -0.01105" rpy="4.20698e-17 1.4909e-16 2.04002"/>
+      <geometry>
+        <mesh filename="package://assets/thight_right.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_2 -->
+    <visual>
+      <origin xyz="-0.04 0 -0.002" rpy="1.5708 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_2_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.04 0 -0.002" rpy="1.5708 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_2 -->
+    <visual>
+      <origin xyz="0.00578812 -0.0114166 -0.0283" rpy="2.04002 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_2_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.00578812 -0.0114166 -0.0283" rpy="2.04002 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_2 -->
+    <visual>
+      <origin xyz="-0.0307604 -0.0255695 -0.0358" rpy="2.2643 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_2_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0307604 -0.0255695 -0.0358" rpy="2.2643 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_3 -->
+    <visual>
+      <origin xyz="0.00634203 -0.134927 -0.002" rpy="2.37149 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_3_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.00634203 -0.134927 -0.002" rpy="2.37149 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_3 -->
+    <visual>
+      <origin xyz="0.0326559 -0.0935052 -0.0283" rpy="-1.45064 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_3_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0326559 -0.0935052 -0.0283" rpy="-1.45064 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_3 -->
+    <visual>
+      <origin xyz="0.0719842 -0.119313 -0.0358" rpy="-1.90446 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_3_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0719842 -0.119313 -0.0358" rpy="-1.90446 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link calf -->
+  <link name="calf">
+    <inertial>
+      <origin xyz="0.0589303 0.00988988 -0.0170022" rpy="0 0 0"/>
+      <mass value="0.0380918"/>
+      <inertia ixx="1.09808e-05" ixy="-8.31776e-06" ixz="1.27536e-09" iyy="7.28099e-05" iyz="-1.07044e-10" izz="6.6797e-05"/>
+    </inertial>
+    <!-- Part calf -->
+    <visual>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-3.47884e-18 1.08051e-17 1.0836e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+      <material name="calf_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-3.47884e-18 1.08051e-17 1.0836e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part feetball -->
+    <visual>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-3.47884e-18 1.08051e-17 1.0836e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+      <material name="feetball_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-3.47884e-18 1.08051e-17 1.0836e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Joint from thigh_right to calf -->
+  <joint name="rb_calf" type="revolute">
+    <origin xyz="0.0341903 -0.106213 -4.85723e-16" rpy="1.63494e-16 -1.65091e-16 -1.98621"/>
+    <parent link="thigh_right"/>
+    <child link="calf"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from hip to thigh_right -->
+  <joint name="rb_thigh" type="revolute">
+    <origin xyz="-0.0040774 -0.0479269 -0.0158318" rpy="-1.48574 1.5708 0"/>
+    <parent link="hip"/>
+    <child link="thigh_right"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from body to hip -->
+  <joint name="rb_hip" type="revolute">
+    <origin xyz="-0.0959593 -0.0204981 0.211818" rpy="-0 1.5708 0"/>
+    <parent link="body"/>
+    <child link="hip"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Link hip_2 -->
+  <link name="hip_2">
+    <inertial>
+      <origin xyz="0.000604215 0.0147614 -0.0140306" rpy="0 0 0"/>
+      <mass value="0.0618513"/>
+      <inertia ixx="2.07031e-05" ixy="-4.47552e-07" ixz="-4.07427e-10" iyy="9.80606e-06" iyz="-1.46809e-08" izz="1.96171e-05"/>
+    </inertial>
+    <!-- Part hip_part_2 -->
+    <visual>
+      <origin xyz="0.000726996 0.0178352 -0.0133" rpy="-1.52977 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+      <material name="hip_part_2_material">
+        <color rgba="0.231373 0.380392 0.705882 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.000726996 0.0178352 -0.0133" rpy="-1.52977 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_4 -->
+    <visual>
+      <origin xyz="2.77556e-17 0.04 -0.002" rpy="-3.08149e-32 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_4_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="2.77556e-17 0.04 -0.002" rpy="-3.08149e-32 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_4 -->
+    <visual>
+      <origin xyz="0.000524943 0.0127892 -0.0283" rpy="-1.61182 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_4_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.000524943 0.0127892 -0.0283" rpy="-1.61182 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_4 -->
+    <visual>
+      <origin xyz="0.0307604 0.0255695 -0.0358" rpy="-0.877291 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_4_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0307604 0.0255695 -0.0358" rpy="-0.877291 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link thigh_left -->
+  <link name="thigh_left">
+    <inertial>
+      <origin xyz="0.019781 0.0508802 -0.0125993" rpy="0 0 0"/>
+      <mass value="0.138576"/>
+      <inertia ixx="0.000266651" ixy="-8.19331e-05" ixz="-7.29781e-08" iyy="5.18288e-05" iyz="-1.15745e-07" izz="0.00029304"/>
+    </inertial>
+    <!-- Part thigh_left -->
+    <visual>
+      <origin xyz="0.0178632 0.0525072 -0.00955" rpy="3.14159 6.56661e-16 -2.04909"/>
+      <geometry>
+        <mesh filename="package://assets/thigh_left.stl"/>
+      </geometry>
+      <material name="thigh_left_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0178632 0.0525072 -0.00955" rpy="3.14159 6.56661e-16 -2.04909"/>
+      <geometry>
+        <mesh filename="package://assets/thigh_left.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_5 -->
+    <visual>
+      <origin xyz="-2.77556e-17 -0.04 -0.002" rpy="-3.14159 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_5_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-2.77556e-17 -0.04 -0.002" rpy="-3.14159 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_5 -->
+    <visual>
+      <origin xyz="0.00589135 0.0113636 -0.0283" rpy="-2.04909 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_5_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.00589135 0.0113636 -0.0283" rpy="-2.04909 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_5 -->
+    <visual>
+      <origin xyz="0.0370636 -0.0150429 -0.0358" rpy="-1.95635 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_5_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0370636 -0.0150429 -0.0358" rpy="-1.95635 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_6 -->
+    <visual>
+      <origin xyz="0.074523 0.0983133 -0.0005" rpy="-1.75795 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_6_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.074523 0.0983133 -0.0005" rpy="-1.75795 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_6 -->
+    <visual>
+      <origin xyz="0.0335754 0.0930623 -0.0268" rpy="1.44184 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_6_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0335754 0.0930623 -0.0268" rpy="1.44184 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_6 -->
+    <visual>
+      <origin xyz="0.0722851 0.0907131 -0.0343" rpy="-1.95635 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_6_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0722851 0.0907131 -0.0343" rpy="-1.95635 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link calf_2 -->
+  <link name="calf_2">
+    <inertial>
+      <origin xyz="0.0589303 0.00988988 -0.0170022" rpy="0 0 0"/>
+      <mass value="0.0380918"/>
+      <inertia ixx="1.09808e-05" ixy="-8.31776e-06" ixz="1.27536e-09" iyy="7.28099e-05" iyz="-1.07044e-10" izz="6.6797e-05"/>
+    </inertial>
+    <!-- Part calf_2 -->
+    <visual>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="1.73673e-18 -6.53237e-18 -1.88514e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+      <material name="calf_2_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="1.73673e-18 -6.53237e-18 -1.88514e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part feetball_2 -->
+    <visual>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="1.73673e-18 -6.53237e-18 -1.88514e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+      <material name="feetball_2_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="1.73673e-18 -6.53237e-18 -1.88514e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Joint from thigh_left to calf_2 -->
+  <joint name="lb_calf" type="revolute">
+    <origin xyz="0.0352215 0.105756 -0.0277" rpy="-3.14159 1.94928e-16 2.01132"/>
+    <parent link="thigh_left"/>
+    <child link="calf_2"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from hip_2 to thigh_left -->
+  <joint name="lb_thigh" type="revolute">
+    <origin xyz="0.00196366 0.0480599 -0.0158318" rpy="1.61182 1.5708 0"/>
+    <parent link="hip_2"/>
+    <child link="thigh_left"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from body to hip_2 -->
+  <joint name="lb_hip" type="revolute">
+    <origin xyz="-0.0959593 0.0235016 0.211818" rpy="-0 1.5708 0"/>
+    <parent link="body"/>
+    <child link="hip_2"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Link hip_3 -->
+  <link name="hip_3">
+    <inertial>
+      <origin xyz="-0.000564571 0.0147629 -0.0151694" rpy="0 0 0"/>
+      <mass value="0.0618513"/>
+      <inertia ixx="2.07054e-05" ixy="4.18281e-07" ixz="-3.68e-10" iyy="9.80374e-06" iyz="1.46819e-08" izz="1.96171e-05"/>
+    </inertial>
+    <!-- Part hip_part_3 -->
+    <visual>
+      <origin xyz="-0.000679097 0.0178371 -0.0159" rpy="-1.53246 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+      <material name="hip_part_3_material">
+        <color rgba="0.231373 0.380392 0.705882 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.000679097 0.0178371 -0.0159" rpy="-1.53246 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_7 -->
+    <visual>
+      <origin xyz="0.0251173 -0.0311307 -0.0272" rpy="2.4627 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_7_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0251173 -0.0311307 -0.0272" rpy="2.4627 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_7 -->
+    <visual>
+      <origin xyz="-0.000490596 0.0127906 -0.0009" rpy="-1.60913 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_7_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.000490596 0.0127906 -0.0009" rpy="-1.60913 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_7 -->
+    <visual>
+      <origin xyz="0.04 6.93889e-18 0.0066" rpy="1.5708 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_7_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.04 6.93889e-18 0.0066" rpy="1.5708 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link thigh_right_2 -->
+  <link name="thigh_right_2">
+    <inertial>
+      <origin xyz="0.0145498 -0.0526911 -0.0136558" rpy="0 0 0"/>
+      <mass value="0.138576"/>
+      <inertia ixx="0.000280993" ixy="5.89295e-05" ixz="5.63459e-07" iyy="3.7425e-05" iyz="-2.40123e-06" izz="0.000293425"/>
+    </inertial>
+    <!-- Part thight_right_2 -->
+    <visual>
+      <origin xyz="0.0124479 -0.0541569 -0.01105" rpy="7.9962e-17 1.381e-18 1.94932"/>
+      <geometry>
+        <mesh filename="package://assets/thight_right.stl"/>
+      </geometry>
+      <material name="thight_right_2_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0124479 -0.0541569 -0.01105" rpy="7.9962e-17 1.381e-18 1.94932"/>
+      <geometry>
+        <mesh filename="package://assets/thight_right.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_8 -->
+    <visual>
+      <origin xyz="-0.04 -2.77556e-17 -0.002" rpy="1.5708 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_8_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.04 -2.77556e-17 -0.002" rpy="1.5708 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_8 -->
+    <visual>
+      <origin xyz="0.00473028 -0.0118939 -0.0283" rpy="1.94932 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_8_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.00473028 -0.0118939 -0.0283" rpy="1.94932 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_8 -->
+    <visual>
+      <origin xyz="-0.0307604 -0.0255695 -0.0358" rpy="2.2643 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_8_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0307604 -0.0255695 -0.0358" rpy="2.2643 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_9 -->
+    <visual>
+      <origin xyz="-0.000687773 -0.140004 -0.002" rpy="2.4627 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_9_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.000687773 -0.140004 -0.002" rpy="2.4627 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_9 -->
+    <visual>
+      <origin xyz="0.0240525 -0.0960787 -0.0283" rpy="-1.54133 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_9_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0240525 -0.0960787 -0.0283" rpy="-1.54133 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_9 -->
+    <visual>
+      <origin xyz="-0.00633084 -0.134443 -0.0358" rpy="2.2643 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_9_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.00633084 -0.134443 -0.0358" rpy="2.2643 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link calf_3 -->
+  <link name="calf_3">
+    <inertial>
+      <origin xyz="0.0589303 0.00988988 -0.0170022" rpy="0 0 0"/>
+      <mass value="0.0380918"/>
+      <inertia ixx="1.09808e-05" ixy="-8.31776e-06" ixz="1.27536e-09" iyy="7.28099e-05" iyz="-1.07044e-10" izz="6.6797e-05"/>
+    </inertial>
+    <!-- Part calf_3 -->
+    <visual>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-4.81959e-18 2.217e-18 3.81921e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+      <material name="calf_3_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-4.81959e-18 2.217e-18 3.81921e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part feetball_3 -->
+    <visual>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-4.81959e-18 2.217e-18 3.81921e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+      <material name="feetball_3_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525448 0.00628528 -0.017" rpy="-4.81959e-18 2.217e-18 3.81921e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Joint from thigh_right_2 to calf_3 -->
+  <joint name="fr_calf" type="revolute">
+    <origin xyz="0.0244296 -0.108873 1.80411e-16" rpy="-3.39962e-16 -6.65654e-16 -2.27905"/>
+    <parent link="thigh_right_2"/>
+    <child link="calf_3"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from hip_3 to thigh_right_2 -->
+  <joint name="fr_thigh" type="revolute">
+    <origin xyz="-0.00183459 0.048065 -0.0133682" rpy="1.60913 -1.5708 0"/>
+    <parent link="hip_3"/>
+    <child link="thigh_right_2"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from body to hip_3 -->
+  <joint name="rf_hip" type="revolute">
+    <origin xyz="0.0700407 -0.0204975 0.211816" rpy="-3.14159 1.5708 0"/>
+    <parent link="body"/>
+    <child link="hip_3"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Link hip_4 -->
+  <link name="hip_4">
+    <inertial>
+      <origin xyz="6.41263e-05 -0.0147736 -0.0151694" rpy="0 0 0"/>
+      <mass value="0.0618513"/>
+      <inertia ixx="2.07212e-05" ixy="4.82196e-08" ixz="-1.29587e-10" iyy="9.78792e-06" iyz="-1.4686e-08" izz="1.96171e-05"/>
+    </inertial>
+    <!-- Part hip_part_4 -->
+    <visual>
+      <origin xyz="7.44444e-05 -0.0178498 -0.0159" rpy="1.57525 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+      <material name="hip_part_4_material">
+        <color rgba="0.231373 0.380392 0.705882 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="7.44444e-05 -0.0178498 -0.0159" rpy="1.57525 -1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/hip_part.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_10 -->
+    <visual>
+      <origin xyz="0.0251173 -0.0311307 -0.0272" rpy="2.4627 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_10_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0251173 -0.0311307 -0.0272" rpy="2.4627 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_10 -->
+    <visual>
+      <origin xyz="5.70098e-05 -0.0127999 -0.0009" rpy="1.56634 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_10_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="5.70098e-05 -0.0127999 -0.0009" rpy="1.56634 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_10 -->
+    <visual>
+      <origin xyz="0.04 0 0.0066" rpy="1.5708 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_10_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.04 0 0.0066" rpy="1.5708 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link thigh_left_2 -->
+  <link name="thigh_left_2">
+    <inertial>
+      <origin xyz="-0.0109518 0.0534803 0.0125993" rpy="0 0 0"/>
+      <mass value="0.138576"/>
+      <inertia ixx="0.000287727" ixy="4.17298e-05" ixz="-5.24952e-08" iyy="3.07534e-05" iyz="1.2636e-07" izz="0.00029304"/>
+    </inertial>
+    <!-- Part thigh_left_2 -->
+    <visual>
+      <origin xyz="-0.00878784 0.054762 0.00955" rpy="1.83441e-16 3.12801e-15 -1.26131"/>
+      <geometry>
+        <mesh filename="package://assets/thigh_left.stl"/>
+      </geometry>
+      <material name="thigh_left_2_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.00878784 0.054762 0.00955" rpy="1.83441e-16 3.12801e-15 -1.26131"/>
+      <geometry>
+        <mesh filename="package://assets/thigh_left.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_11 -->
+    <visual>
+      <origin xyz="0.04 2.77556e-17 0.002" rpy="1.5708 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_11_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.04 2.77556e-17 0.002" rpy="1.5708 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_11 -->
+    <visual>
+      <origin xyz="-0.00389848 0.0121919 0.0283" rpy="-1.88028 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_11_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.00389848 0.0121919 0.0283" rpy="-1.88028 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_11 -->
+    <visual>
+      <origin xyz="0.0307604 -0.0255695 0.0358" rpy="2.2643 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_11_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0307604 -0.0255695 0.0358" rpy="2.2643 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part m18_metal_motor_adapter_l_12 -->
+    <visual>
+      <origin xyz="0.0120127 0.137756 0.0005" rpy="0.809807 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+      <material name="m18_metal_motor_adapter_l_12_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0120127 0.137756 0.0005" rpy="0.809807 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/m18_metal_motor_adapter_l.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part e19_sts3215_12 -->
+    <visual>
+      <origin xyz="-0.0174633 0.0973803 0.0268" rpy="1.61064 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+      <material name="e19_sts3215_12_material">
+        <color rgba="0.768627 0.886275 0.952941 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.0174633 0.0973803 0.0268" rpy="1.61064 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/e19_sts3215.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part sts3215_adapter_t_12 -->
+    <visual>
+      <origin xyz="0.013807 0.0846007 0.0343" rpy="2.2643 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+      <material name="sts3215_adapter_t_12_material">
+        <color rgba="0.917647 0.917647 0.917647 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.013807 0.0846007 0.0343" rpy="2.2643 1.5708 0"/>
+      <geometry>
+        <mesh filename="package://assets/sts3215_adapter_t.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Link calf_4 -->
+  <link name="calf_4">
+    <inertial>
+      <origin xyz="0.058911 0.00988176 0.0184978" rpy="0 0 0"/>
+      <mass value="0.0380918"/>
+      <inertia ixx="1.09808e-05" ixy="-8.31776e-06" ixz="1.27536e-09" iyy="7.28099e-05" iyz="-1.07044e-10" izz="6.6797e-05"/>
+    </inertial>
+    <!-- Part calf_4 -->
+    <visual>
+      <origin xyz="0.0525255 0.00627716 0.0185" rpy="3.43485e-19 -2.65518e-19 -2.12628e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+      <material name="calf_4_material">
+        <color rgba="0.498039 0.498039 0.498039 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525255 0.00627716 0.0185" rpy="3.43485e-19 -2.65518e-19 -2.12628e-17"/>
+      <geometry>
+        <mesh filename="package://assets/calf.stl"/>
+      </geometry>
+    </collision>
+    <!-- Part feetball_4 -->
+    <visual>
+      <origin xyz="0.0525255 0.00627716 0.0185" rpy="3.43485e-19 -2.65518e-19 -2.12628e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+      <material name="feetball_4_material">
+        <color rgba="0.980392 0.713725 0.00392157 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0525255 0.00627716 0.0185" rpy="3.43485e-19 -2.65518e-19 -2.12628e-17"/>
+      <geometry>
+        <mesh filename="package://assets/feetball.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <!-- Joint from thigh_left_2 to calf_4 -->
+  <joint name="fl_calf" type="revolute">
+    <origin xyz="-0.0169534 0.11017 -0.004" rpy="1.7422e-15 -2.60893e-15 0.839602"/>
+    <parent link="thigh_left_2"/>
+    <child link="calf_4"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from hip_4 to thigh_left_2 -->
+  <joint name="fl_thigh" type="revolute">
+    <origin xyz="0.000205247 -0.0480996 -0.0133682" rpy="1.56634 1.5708 0"/>
+    <parent link="hip_4"/>
+    <child link="thigh_left_2"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+  <!-- Joint from body to hip_4 -->
+  <joint name="fl_hip" type="revolute">
+    <origin xyz="0.0700407 0.0235132 0.211812" rpy="-3.14159 1.5708 0"/>
+    <parent link="body"/>
+    <child link="hip_4"/>
+    <axis xyz="0 0 1"/>
+    <limit effort="10" velocity="10" lower="-3.141592653589793" upper="3.141592653589793"/>
+  </joint>
+</robot>
