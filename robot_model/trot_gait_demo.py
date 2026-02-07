@@ -8,8 +8,8 @@ Diagonal leg pairs (RB+FL and LB+RF) move together with 180-degree
 phase offset.
 
 Parameters optimized via headless 60s sweeps:
-  - All 4 legs achieve 35-62mm ground clearance
-  - Forward speed ~0.032 m/s, lateral drift ratio ~0.021
+  - All 4 legs achieve 50-79mm ground clearance
+  - Forward speed ~0.064 m/s, lateral drift ratio ~0.10
 
 Usage:
     cd robot_model
@@ -30,7 +30,7 @@ CTRL_SLICES = [slice(0, 3), slice(3, 6), slice(6, 9), slice(9, 12)]
 QPOS_INDICES = [[7, 8, 9], [10, 11, 12], [13, 14, 15], [16, 17, 18]]
 
 PHASE_OFFSETS = np.array([0.5, 0.0, 0.0, 0.5])
-STEP_HEIGHTS = np.array([0.040, 0.040, 0.015, 0.015])
+STEP_HEIGHTS = np.array([0.040, 0.040, 0.035, 0.035])
 STRIDE = 0.015
 FREQUENCY = 1.2
 HIP_BIAS = np.array([0.0, 0.0, 0.08, -0.08])
