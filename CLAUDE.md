@@ -55,8 +55,11 @@ pip install mujoco pymeshlab
 cd robot_model
 ../.venv/bin/mjpython run_mujoco_viewer.py
 
-# Trot gait walking demo
+# Trot gait walking demo (simple sinusoidal)
 ../.venv/bin/mjpython trot_gait_demo.py
+
+# Interactive walking controller with keyboard control
+../.venv/bin/mjpython walk_controller.py
 
 # Mesh optimization (MuJoCo limit: 200k faces per mesh)
 python decimate_simple.py --check    # audit face counts
@@ -91,7 +94,20 @@ Class hierarchy: `JQBot` → `JQLeg[4]` → `JQServo[3]` with `JQServoController
 
 ### MuJoCo Model (robot_model/)
 
-Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml` which defines 12 revolute joints (`dof_{fl,fr,bl,br}_{hip,thigh,calf}`), 14 bodies, and 12 position-controlled actuators. Mesh STLs live in `assets/`.
+Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml` which defines 12 revolute joints, 14 bodies, and 12 position-controlled actuators (kp=50, dampratio=1). Mesh STLs live in `assets/`.
+
+**Important model quirks** (from empirical probing):
+- At zero joint angles the legs extend **sideways**, not downward. The robot settles into a standing pose dynamically via gravity + PD controllers.
+- The body frame origin sits at z=0.25 but the actual geometry is centered ~z=0.46. After settling, the torso frame drops to z≈-0.015.
+- Joint sign conventions are **not symmetric** across legs. Per-leg thigh forward signs: RB=-1, LB=+1, RF=-1, FL=-1 (LB is the odd one out due to CAD export). Hip left signs: RB=+1, LB=+1, RF=-1, FL=-1.
+- Actuator order in `ctrl[]`: RB(0-2), LB(3-5), RF(6-8), FL(9-11). Each group is hip, thigh, calf.
+- Foot tracking uses feetball geom IDs [48, 74, 100, 126] for [RB, LB, RF, FL].
+
+**Walking controller** (`walk_controller.py`):
+- Phase-based gait scheduler with configurable duty factor, cycle time, and per-leg phase offsets.
+- Gaits: trot (diagonal pairs, 50% duty, 0.4s cycle), walk (sequential, 75% duty, 1.0s cycle), pace (lateral pairs, 50% duty, 0.5s cycle).
+- Keyboard control: G=go/stop, Z/X/V=trot/walk/pace, =/- speed, ,/. turn, \`=reset.
+- Smooth cosine interpolation during swing, linear push during stance, exponential smoothing for transitions.
 
 ## Hardware Communication
 
@@ -104,6 +120,6 @@ Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
-- **MuJoCo Simulation**: Working with trot gait demo
+- **MuJoCo Simulation**: Interactive walking controller with trot/walk/pace gaits and keyboard steering
 - **Robot Firmware**: Scaffold only
 - **Next milestone**: Port kinematics from C++ to Rust, implement forward/inverse kinematics

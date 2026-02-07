@@ -78,7 +78,8 @@ robot_model/
 │   ├── thigh_*.stl             # Leg thigh segments
 │   └── ...                     # Other robot components
 ├── run_mujoco_viewer.py        # MuJoCo simulation launcher
-├── trot_gait_demo.py           # Trot gait walking demonstration
+├── walk_controller.py          # Interactive walking controller (trot/walk/pace + keyboard)
+├── trot_gait_demo.py           # Simple trot gait demo (autonomous, sinusoidal)
 ├── decimate_simple.py          # Mesh optimization script
 ├── update_servo_mass.py        # Script to update servo mass to 56g
 └── README.md                   # This file
@@ -101,32 +102,44 @@ mjpython run_mujoco_viewer.py
 ../.venv/bin/mjpython run_mujoco_viewer.py
 ```
 
-### Walking Simulation (Trot Gait)
+### Interactive Walking Controller
 
-Run the trot gait walking demonstration:
+The main walking simulation with keyboard control and multiple gaits:
 
 ```bash
 cd robot_model
+../.venv/bin/mjpython walk_controller.py
+```
 
-# On macOS (Apple Silicon)
-mjpython trot_gait_demo.py
+**Keyboard controls** (chosen to avoid MuJoCo viewer conflicts):
 
-# Or using explicit path
+| Key | Action |
+|-----|--------|
+| `G` | Go / stop walking |
+| `Z` | Trot gait (diagonal pairs) |
+| `X` | Walk gait (one leg at a time) |
+| `V` | Pace gait (lateral pairs) |
+| `=`/`+` | Speed up |
+| `-`/`_` | Speed down |
+| `,` | Turn left |
+| `.` | Turn right |
+| `` ` `` | Reset robot position |
+
+**Available gaits:**
+- **Trot**: Diagonal pairs (RB+FL and LB+RF) alternate. 50% duty cycle, 0.4s cycle. Most stable gait.
+- **Walk**: Legs move one at a time in sequence. 75% duty cycle, 1.0s cycle. Slower but smoother.
+- **Pace**: Lateral pairs (RB+RF and LB+FL) alternate. 50% duty cycle, 0.5s cycle. Less stable.
+
+### Simple Trot Demo (Autonomous)
+
+A simpler autonomous trot demonstration without keyboard control:
+
+```bash
+cd robot_model
 ../.venv/bin/mjpython trot_gait_demo.py
 ```
 
-The robot will:
-1. Stand still for 2 seconds (stabilization phase)
-2. Begin trotting forward automatically
-3. Display position updates every 5 seconds
-
-**Gait parameters** (adjustable in `TrotGaitController`):
-- Frequency: 1.5 Hz
-- Thigh amplitude: 0.4 rad
-- Calf amplitude: 0.3 rad
-- Hip amplitude: 0.15 rad
-
-The trot gait uses diagonal leg pairs (RF+LB and FL+RB) moving together with 180° phase offset.
+The robot stands for 2 seconds then trots forward automatically. Uses sinusoidal joint oscillation at 0.5 Hz.
 
 ### Export from Onshape (if needed)
 
@@ -196,20 +209,22 @@ The script:
 ### Joint Configuration
 The robot has 12 degrees of freedom:
 
-| Joint | Type | Range | Description |
-|-------|------|-------|-------------|
-| `dof_fl_hip` | Revolute | Unlimited | Front-left hip |
-| `dof_fl_thigh` | Revolute | Unlimited | Front-left thigh |
-| `dof_fl_calf` | Revolute | Unlimited | Front-left calf |
-| `dof_fr_hip` | Revolute | Unlimited | Front-right hip |
-| `dof_fr_thigh` | Revolute | Unlimited | Front-right thigh |
-| `dof_fr_calf` | Revolute | Unlimited | Front-right calf |
-| `dof_bl_hip` | Revolute | Unlimited | Back-left hip |
-| `dof_bl_thigh` | Revolute | Unlimited | Back-left thigh |
-| `dof_bl_calf` | Revolute | Unlimited | Back-left calf |
-| `dof_br_hip` | Revolute | Unlimited | Back-right hip |
-| `dof_br_thigh` | Revolute | Unlimited | Back-right thigh |
-| `dof_br_calf` | Revolute | Unlimited | Back-right calf |
+| ctrl[] | Joint | Leg | Description |
+|--------|-------|-----|-------------|
+| 0 | `rb_hip` | Right-back | Hip abduction/adduction |
+| 1 | `rb_thigh` | Right-back | Thigh flexion/extension |
+| 2 | `rb_calf` | Right-back | Calf (knee) flexion |
+| 3 | `lb_hip` | Left-back | Hip abduction/adduction |
+| 4 | `lb_thigh` | Left-back | Thigh flexion/extension |
+| 5 | `lb_calf` | Left-back | Calf (knee) flexion |
+| 6 | `rf_hip` | Right-front | Hip abduction/adduction |
+| 7 | `fr_thigh` | Right-front | Thigh flexion/extension |
+| 8 | `fr_calf` | Right-front | Calf (knee) flexion |
+| 9 | `fl_hip` | Front-left | Hip abduction/adduction |
+| 10 | `fl_thigh` | Front-left | Thigh flexion/extension |
+| 11 | `fl_calf` | Front-left | Calf (knee) flexion |
+
+All joints are revolute (hinge) with `axis="0 0 1"` in their local frame. Position-controlled actuators with `kp=50`, `dampratio=1`.
 
 ### Physical Properties
 - **Total bodies**: 14 (world + body + 12 leg segments)
