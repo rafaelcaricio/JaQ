@@ -1,7 +1,7 @@
 
 # JaQ - Just another Quadruped
 
-JaQ is a robotic quadruped dog project featuring both 3D printable CAD files and a C++ desktop application for servo control. The project includes a cross-platform GUI application built with FLTK for controlling 12 servos arranged in a 4-leg configuration.
+JaQ is a robotic quadruped dog with 12 Feetech SCS225-C006 servos (3 per leg x 4 legs). The project spans 3D-printable CAD, a modern Tauri control app, MuJoCo physics simulation with autonomous walking gaits, and embedded firmware.
 
 ![Test Assembly](html/JaQ_TestAssembly.jpg)
 ![Deck Assembly](html/JaQ_Deck.jpg)
@@ -11,256 +11,162 @@ JaQ is a robotic quadruped dog project featuring both 3D printable CAD files and
 
 ```
 JaQ_robotdog/
-├── CADFiles/           # 3D printable STL files and FreeCAD source files
-├── DesktopApp/         # C++ application source code
-├── html/               # Project images and documentation assets
-└── README.md           # This file
+├── control_app/        # Tauri v2 control app (Rust + React/TypeScript)
+├── robot_model/        # MuJoCo simulation, gaits, and IK
+├── robot-firmware/     # Embedded Rust firmware (scaffold)
+├── DesktopApp/         # Legacy C++ desktop app (FLTK)
+├── CADFiles/           # 3D printable STL files and FreeCAD source
+└── html/               # Project images and documentation assets
 ```
 
 ## Hardware Overview
 
-The JaQ quadruped robot uses:
-- **12 Servos Total**: 3 servos per leg (shoulder, knee, ankle)
-- **4 Legs**: Front Left (FL), Front Right (FR), Back Left (BL), Back Right (BR)
-- **Serial Communication**: RS485/TTL communication protocol
-- **Servo Protocol**: SCS (Serial Control Servo) protocol
+- **12 Servos**: Feetech SCS225-C006, 3 per leg (hip, thigh, calf)
+- **4 Legs**: Right Back (RB), Left Back (LB), Right Front (RF), Front Left (FL)
+- **Communication**: SCServo v1 protocol over USB serial at 1M baud
+- **Servo IDs**: 1-12, typically on `/dev/cu.usbmodem*` (macOS)
 
-## Prerequisites
+## Control App (Tauri v2)
 
-### macOS Requirements
-- macOS 10.14 or later (tested on macOS with M1 Pro)
-- Xcode Command Line Tools
-- Homebrew package manager
-- CMake 3.10 or later
+The primary control interface. Rust backend + React/TypeScript frontend.
 
-### Dependencies
-- **FLTK**: Fast Light Toolkit for GUI (installed via Homebrew)
-- **Standard C++ libraries**: For cross-platform development
-
-## Installation & Setup
-
-### 1. Install Dependencies
+### Setup & Run
 
 ```bash
-# Install Homebrew (if not already installed)
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+cd control_app
+npm install                 # first time
+npm run tauri dev           # dev with hot reload
+npm run tauri build         # production build
+```
 
-# Install required packages
+Requires the [`rustypot`](https://github.com/pollen-robotics/rustypot) library as a local path dependency.
+
+### Features
+
+- Individual servo position control with sliders
+- 12-servo grid for full robot control
+- Servo scanning and torque enable/disable
+- Degree-based UI with radian conversion at the hardware boundary
+
+## MuJoCo Simulation
+
+Physics simulation using the CAD-accurate robot model exported from Onshape. Includes autonomous walking gaits with a yaw PID heading controller.
+
+### Setup
+
+```bash
+# Requires Python 3.12 (MuJoCo doesn't support 3.13t)
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install mujoco pymeshlab
+```
+
+### Running
+
+```bash
+cd robot_model
+
+# IK trot gait with yaw PID heading controller
+../.venv/bin/mjpython trot_gait_demo.py
+
+# Interactive walking controller with keyboard steering
+../.venv/bin/mjpython walk_controller.py
+
+# Headless yaw PID verification (4 scenarios, 60s each)
+python test_yaw_pid.py
+
+# Plain model viewer
+../.venv/bin/mjpython run_mujoco_viewer.py
+```
+
+macOS requires `mjpython` for Apple Silicon GUI rendering.
+
+### Walking Controller Keyboard Controls
+
+| Key | Action |
+|-----|--------|
+| G | Go / stop walking |
+| Z / X / V | Trot / Walk / Pace gait |
+| = / - | Speed up / down |
+| , / . | Turn left / right |
+| \` | Reset position |
+| ESC | Quit |
+
+### Yaw PID Heading Controller
+
+The trot gait uses a PID controller reading simulated IMU data to dynamically correct heading drift via front hip joint offsets, replacing a previously hand-tuned static bias.
+
+- **Gains**: Kp=0.4, Kd=0.05, Ki=0.02 (tuned via headless parameter sweeps)
+- **Correction**: Front legs only `[0, 0, -corr, +corr]` for `[RB, LB, RF, FL]`
+- **Lateral correction**: Optional cascaded outer loop on y-displacement
+- **Results**: 2.0% drift ratio (was 65.9% with static bias, 111.8% uncorrected)
+
+The `get_yaw()` method provides an abstraction point for swapping in a real BNO055 IMU on hardware.
+
+### Mesh Optimization
+
+MuJoCo has a 200k face limit per mesh. After CAD re-export:
+
+```bash
+cd robot_model
+python decimate_simple.py --check    # audit face counts
+python decimate_simple.py            # auto-fix exceeding meshes
+python3 update_servo_mass.py robot.xml  # update servo masses
+```
+
+## Robot Firmware
+
+Rust embedded firmware (edition 2024). Currently a scaffold sharing the `rustypot` dependency with the control app.
+
+```bash
+cd robot-firmware
+cargo build
+cargo run
+```
+
+## Legacy C++ Desktop App
+
+The original control application, superseded by the Tauri app.
+
+```bash
+cd DesktopApp
 brew install fltk cmake
-```
-
-### 2. Build the Application
-
-```bash
-# Navigate to the project directory
-cd /path/to/JaQ_robotdog/DesktopApp
-
-# Build using CMake
 cmake . && make
-```
-
-### 3. Run the Application
-
-```bash
-# Run the built application
 ./Jaq.app/Contents/MacOS/Jaq
 ```
-
-## Usage
-
-### GUI Controls
-
-The application provides several control modes:
-
-#### 1. Serial Connection
-- **Com Port**: Enter the serial port (e.g., `/dev/tty.usbserial-*`)
-- **Open**: Establish connection to servo controller
-- **Test**: Send ping command to test communication
-- **Close**: Close serial connection
-- **Power/Power Off**: Enable/disable servo torque
-
-#### 2. Control Modes
-
-**RAW Mode**: Direct servo position control (0-4095 raw values)
-**Angles Mode**: Angle-based control in degrees
-**Position Mode**: 3D position control (X, Y, Z coordinates)
-
-#### 3. Individual Servo Control
-Each leg has three servos:
-- **Hip**: Side-to-side movement
-- **Knee**: Forward-backward leg movement  
-- **Ankle**: Foot positioning
-
-### Serial Communication Setup
-
-1. Connect the servo controller to your Mac via USB-to-Serial adapter
-2. Identify the port: `ls /dev/tty.usbserial-*` or `ls /dev/cu.usbmodem*`
-3. Enter the port name in the GUI
-4. Click "Open" to establish connection
-5. Use "Test" to verify communication
-
-## Architecture
-
-### Core Components
-
-#### Robot Control Classes
-- **JQBot**: Main robot controller managing 4 legs and 12 servos
-- **JQLeg**: Individual leg control (4 instances per robot)
-- **JQServo**: Individual servo motor control (12 servos total)
-- **JQServoController**: High-level servo coordination
-
-#### Communication Protocol
-- **SCServo**: Servo communication protocol implementation
-- **SCSProtocol**: Low-level serial command protocol
-
-#### GUI Interface
-- **JaqUI**: FLTK-based user interface (generated from .fl files)
-
-### Servo Communication Protocol
-
-The application uses the SCS (Serial Control Servo) protocol with the following features:
-
-#### Register Map
-Key servo registers include:
-- `P_GOAL_POSITION_L/H` (42/43): Target position
-- `P_GOAL_TIME_L/H` (44/45): Movement time
-- `P_GOAL_SPEED_L/H` (46/47): Movement speed
-- `P_PRESENT_POSITION_L/H` (56/57): Current position
-- `P_TORQUE_ENABLE` (40): Enable/disable servo
-
-#### Communication Commands
-- **INST_PING** (0x01): Check servo connectivity
-- **INST_READ** (0x02): Read servo data
-- **INST_WRITE** (0x03): Write servo data
-- **INST_REG_WRITE** (0x04): Prepare write command
-- **INST_ACTION** (0x05): Execute prepared commands
-
-## Development
-
-### Building from Source
-
-The project uses CMake for cross-platform building:
-
-```bash
-# Clean build
-rm -rf CMakeCache.txt CMakeFiles/
-cmake . && make
-
-# Debug build
-cmake -DCMAKE_BUILD_TYPE=Debug . && make
-```
-
-### GUI Development
-
-The GUI is created using FLTK's Fluid tool:
-
-```bash
-# Edit GUI layout
-fluid JaqUI.fl
-
-# The .fl file generates JaqUI.h and JaqUI.cxx automatically during build
-```
-
-### Code Style
-
-- Follow existing C++ conventions in the codebase
-- Use meaningful variable names
-- Comment complex servo protocol implementations
-- Maintain platform-specific code separation
-
-## Troubleshooting
-
-### Build Issues
-
-**FLTK not found:**
-```bash
-# Ensure FLTK is properly installed
-brew reinstall fltk
-```
-
-**CMake configuration errors:**
-```bash
-# Clear cache and rebuild
-rm -rf CMakeCache.txt CMakeFiles/
-cmake . && make
-```
-
-### Runtime Issues
-
-**Serial connection fails:**
-- Check cable connections
-- Verify correct port name (`ls /dev/tty.*`)
-- Ensure servo controller is powered
-- Try different baud rates
-
-**Servo not responding:**
-- Verify servo ID configuration
-- Check power supply to servos
-- Test with individual servo ping commands
-- Ensure proper RS485 wiring
-
-**GUI display issues:**
-- Update to latest macOS
-- Reinstall FLTK: `brew reinstall fltk`
-
-### Hardware Debugging
-
-**No servo movement:**
-1. Check torque enable status
-2. Verify servo power supply (adequate current)
-3. Test individual servo communication
-4. Check for physical obstructions
-
-**Erratic movement:**
-1. Verify stable power supply
-2. Check for electromagnetic interference
-3. Ensure proper grounding
-4. Test with lower movement speeds
 
 ## Hardware Assembly
 
 ### 3D Printing
-- Print parts from `CADFiles/` directory
-- Recommended: PLA or PETG plastic
-- 0.2mm layer height for good detail
-- Support material for overhangs
+
+- Print parts from `CADFiles/`
+- Recommended: PLA or PETG, 0.2mm layer height
+- Support material needed for overhangs
 
 ### Servo Installation
+
 - Mount servos according to CAD assembly
-- Ensure proper alignment for joint movement
-- Use appropriate screws for servo mounting
-- Route cables to avoid pinching during movement
+- Assign unique IDs 1-12 to each servo
+- Connect in series using RS485 protocol
+- Provide 6-7.4V, 10A+ power supply
 
-### Wiring
-- Connect servos in series using RS485 protocol
-- Assign unique IDs to each servo (1-12)
-- Provide adequate power supply (6-7.4V, 10A+ recommended)
-- Use proper gauge wire for power distribution
+### Key Servo Registers
 
-## Contributing
+| Register | Address | Description |
+|----------|---------|-------------|
+| Goal Position | 42/43 | Target position |
+| Goal Time | 44/45 | Movement duration |
+| Goal Speed | 46/47 | Movement speed |
+| Present Position | 56/57 | Current position readback |
+| Torque Enable | 40 | Enable/disable servo |
 
-1. Fork the repository
-2. Create feature branch
-3. Follow existing code style
-4. Test thoroughly on macOS
-5. Submit pull request with detailed description
+## Current Status
+
+- **Control App**: Full 12-servo control with React UI
+- **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
+- **Robot Firmware**: Scaffold only
+- **Next milestone**: Port kinematics from C++ to Rust, implement forward/inverse kinematics
 
 ## License
 
 This project is open source. Please respect the original design and contribute improvements back to the community.
-
-## Support
-
-For issues and questions:
-1. Check troubleshooting section above
-2. Review servo protocol documentation in source code
-3. Test with minimal servo configuration first
-4. Create detailed issue reports with:
-   - macOS version
-   - Build logs
-   - Serial communication logs
-   - Hardware configuration
-
----
-
-**Note**: This project is specifically optimized for macOS. Windows support has been deprecated in favor of focusing on the macOS ecosystem.
