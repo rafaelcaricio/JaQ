@@ -396,6 +396,12 @@ void setAllZCB(Fl_Value_Slider* w, void*)
     Fl::flush(); // FIXME: ouch!
 }
 
+void democlaudeCB(Fl_Button*, void*)
+{
+    logToTerminal("Demo Claude button clicked!");
+    logToTerminal("This tab was created by Claude Code to demonstrate GUI modification.");
+}
+
 int main(int argc, char** argv)
 {
     Fl_Window* win = createMainWindow();

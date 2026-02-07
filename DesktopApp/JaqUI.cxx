@@ -155,6 +155,25 @@ Fl_Double_Window* createMainWindow() {
         o->hide();
         o->end();
       } // Fl_Group* o
+      { Fl_Group* o = new Fl_Group(0, 70, 650, 270, "Demo Claude");
+        o->hide();
+        { Fl_Output* o = new Fl_Output(50, 100, 550, 30, "Welcome to Demo Claude Tab!");
+          o->labelsize(16);
+          o->align(Fl_Align(FL_ALIGN_TOP_LEFT));
+        } // Fl_Output* o
+        { Fl_Button* o = new Fl_Button(50, 150, 120, 30, "Hello Claude!");
+          o->callback((Fl_Callback*)democlaudeCB);
+        } // Fl_Button* o
+        { Fl_Text_Display* o = new Fl_Text_Display(50, 200, 550, 100, "Demo Info:");
+          o->color((Fl_Color)55);
+          o->labelfont(1);
+          o->labelsize(12);
+          o->textfont(4);
+          o->textsize(11);
+          o->align(Fl_Align(FL_ALIGN_TOP_LEFT));
+        } // Fl_Text_Display* o
+        o->end();
+      } // Fl_Group* o
       o->end();
     } // Fl_Tabs* o
     { wAngle[0] = new Fl_Value_Slider(55, 355, 270, 20, "Hip");

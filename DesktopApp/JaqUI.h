@@ -24,6 +24,8 @@ extern void servosPowerOffCB(Fl_Button*, void*);
 extern void setRawAngleCB(Fl_Value_Slider*, long);
 extern Fl_Value_Slider *wRawAngle[12];
 extern void calibrateCB(Fl_Button*, void*);
+#include <FL/Fl_Output.H>
+extern void democlaudeCB(Fl_Button*, void*);
 extern void setAngleCB(Fl_Value_Slider*, long);
 extern Fl_Value_Slider *wAngle[12];
 extern void setPositionCB(Fl_Value_Slider*, long);

@@ -145,6 +145,24 @@ Function {createMainWindow()} {open
         label Position open
         xywh {0 70 650 270} hide
       } {}
+      Fl_Group {} {
+        label {Demo Claude} open
+        xywh {0 70 650 270} hide
+      } {
+        Fl_Output {} {
+          label {Welcome to Demo Claude Tab!}
+          xywh {50 100 550 30} labelsize 16 align 5 textsize 14
+        }
+        Fl_Button {} {
+          label {Hello Claude!}
+          callback democlaudeCB
+          xywh {50 150 120 30}
+        }
+        Fl_Text_Display {} {
+          label {Demo Info:}
+          xywh {50 200 550 100} color 55 selection_color 15 labelfont 1 labelsize 12 align 5 textfont 4 textsize 11 textcolor 0
+        }
+      }
     }
     Fl_Value_Slider {wAngle[0]} {
       label Hip

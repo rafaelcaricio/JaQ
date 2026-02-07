@@ -78,6 +78,7 @@ robot_model/
 │   ├── thigh_*.stl             # Leg thigh segments
 │   └── ...                     # Other robot components
 ├── run_mujoco_viewer.py        # MuJoCo simulation launcher
+├── trot_gait_demo.py           # Trot gait walking demonstration
 ├── decimate_simple.py          # Mesh optimization script
 ├── update_servo_mass.py        # Script to update servo mass to 56g
 └── README.md                   # This file
@@ -99,6 +100,33 @@ mjpython run_mujoco_viewer.py
 # Or using explicit path
 ../.venv/bin/mjpython run_mujoco_viewer.py
 ```
+
+### Walking Simulation (Trot Gait)
+
+Run the trot gait walking demonstration:
+
+```bash
+cd robot_model
+
+# On macOS (Apple Silicon)
+mjpython trot_gait_demo.py
+
+# Or using explicit path
+../.venv/bin/mjpython trot_gait_demo.py
+```
+
+The robot will:
+1. Stand still for 2 seconds (stabilization phase)
+2. Begin trotting forward automatically
+3. Display position updates every 5 seconds
+
+**Gait parameters** (adjustable in `TrotGaitController`):
+- Frequency: 1.5 Hz
+- Thigh amplitude: 0.4 rad
+- Calf amplitude: 0.3 rad
+- Hip amplitude: 0.15 rad
+
+The trot gait uses diagonal leg pairs (RF+LB and FL+RB) moving together with 180° phase offset.
 
 ### Export from Onshape (if needed)
 

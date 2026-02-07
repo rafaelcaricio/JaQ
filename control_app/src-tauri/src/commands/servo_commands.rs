@@ -308,8 +308,8 @@ pub async fn move_servo_to_position(
     // Sleep after movement command (like rustypot example)
     tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
     
-    // Step 4: Wait for movement to complete and read final position
-    tokio::time::sleep(tokio::time::Duration::from_millis(1200)).await;
+    // Step 4: Wait for movement to complete and read final position (reduced from 1200ms for faster response)
+    tokio::time::sleep(tokio::time::Duration::from_millis(400)).await;
     
     let final_pos = {
         let mut controller = servo_state.lock().map_err(|e| {

@@ -21,8 +21,15 @@ JaqUI.h
 .claude/
 .vscode/
 .DS_Store
+.tool-versions
+
+# Python
+.venv/
+__pycache__/
+*.pyc
 
 # Platform-specific
 *.dylib
 *.so
 *.dll
+.env
