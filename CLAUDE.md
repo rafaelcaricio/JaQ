@@ -55,8 +55,11 @@ pip install mujoco pymeshlab
 cd robot_model
 ../.venv/bin/mjpython run_mujoco_viewer.py
 
-# Trot gait walking demo (simple sinusoidal)
+# IK trot gait with yaw PID heading controller
 ../.venv/bin/mjpython trot_gait_demo.py
+
+# Headless yaw PID verification (4 scenarios, 60s each)
+python test_yaw_pid.py
 
 # Interactive walking controller with keyboard control
 ../.venv/bin/mjpython walk_controller.py
@@ -94,7 +97,7 @@ Class hierarchy: `JQBot` → `JQLeg[4]` → `JQServo[3]` with `JQServoController
 
 ### MuJoCo Model (robot_model/)
 
-Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml` which defines 12 revolute joints, 14 bodies, and 12 position-controlled actuators (kp=50, dampratio=1). Mesh STLs live in `assets/`.
+Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml` which defines 12 revolute joints, 14 bodies, 12 position-controlled actuators (kp=200, dampratio=1), and simulated IMU sensors (gyro + framequat on the torso). Mesh STLs live in `assets/`.
 
 **Important model quirks** (from empirical probing):
 - At zero joint angles the legs extend **sideways**, not downward. The robot settles into a standing pose dynamically via gravity + PD controllers.
@@ -102,6 +105,13 @@ Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml
 - Joint sign conventions are **not symmetric** across legs. Per-leg thigh forward signs: RB=-1, LB=+1, RF=-1, FL=-1 (LB is the odd one out due to CAD export). Hip left signs: RB=+1, LB=+1, RF=-1, FL=-1.
 - Actuator order in `ctrl[]`: RB(0-2), LB(3-5), RF(6-8), FL(9-11). Each group is hip, thigh, calf.
 - Foot tracking uses feetball geom IDs [48, 74, 100, 126] for [RB, LB, RF, FL].
+
+**IK trot gait demo** (`trot_gait_demo.py`):
+- Iterative Jacobian-based IK pre-computes foot trajectories into lookup tables (40 samples/cycle).
+- Yaw PID heading controller reads IMU gyro + freejoint quaternion to dynamically correct drift via front hip offsets.
+- PID gains (Kp=0.4, Kd=0.05, Ki=0.02) tuned via headless sweeps: 2.8% drift ratio (was 65.9% with static bias, 111.8% uncorrected).
+- Correction applied to front legs only: `[0, 0, -corr, +corr]` for `[RB, LB, RF, FL]`.
+- Yaw extracted from freejoint `qpos[3:7]`, not the `framequat` sensor (body frame is rotated ~90deg in world frame due to CAD export).
 
 **Walking controller** (`walk_controller.py`):
 - Phase-based gait scheduler with configurable duty factor, cycle time, and per-leg phase offsets.
@@ -120,6 +130,6 @@ Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
-- **MuJoCo Simulation**: Interactive walking controller with trot/walk/pace gaits and keyboard steering
+- **MuJoCo Simulation**: IK trot gait with yaw PID heading controller (2.8% drift), interactive walking controller with trot/walk/pace gaits
 - **Robot Firmware**: Scaffold only
 - **Next milestone**: Port kinematics from C++ to Rust, implement forward/inverse kinematics

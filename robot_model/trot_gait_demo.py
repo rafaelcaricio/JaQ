@@ -7,9 +7,9 @@ trajectories that achieve proper ground clearance on all four legs.
 Diagonal leg pairs (RB+FL and LB+RF) move together with 180-degree
 phase offset.
 
-Parameters optimized via headless 60s sweeps:
-  - All 4 legs achieve 50-79mm ground clearance
-  - Forward speed ~0.064 m/s, lateral drift ratio ~0.10
+A yaw PID controller reads simulated IMU data (gyro + quaternion) to
+dynamically correct heading drift via hip joint offsets, replacing the
+previous static HIP_BIAS approach.
 
 Usage:
     cd robot_model
@@ -33,7 +33,6 @@ PHASE_OFFSETS = np.array([0.5, 0.0, 0.0, 0.5])
 STEP_HEIGHTS = np.array([0.040, 0.040, 0.035, 0.035])
 STRIDE = 0.015
 FREQUENCY = 1.2
-HIP_BIAS = np.array([0.0, 0.0, 0.08, -0.08])
 
 N_SAMPLES = 40
 IK_ITERATIONS = 8
@@ -119,10 +118,48 @@ def precompute_ik_tables(model, data):
 
             target = np.array([dx, 0.0, dz])
             angles = iterative_ik(model, data, leg, foot_geom_ids[leg], target)
-            angles[0] += HIP_BIAS[leg]
             ik_tables[leg, i] = angles
 
     return ik_tables
+
+
+class YawPIDController:
+    def __init__(self, model):
+        self.kp = 0.4
+        self.kd = 0.05
+        self.ki = 0.02
+        self.integral = 0.0
+        self.max_integral = 0.5
+        self.max_correction = 0.12
+        self.target_yaw = None
+
+        self.gyro_adr = model.sensor_adr[
+            mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "imu_gyro")]
+
+    @staticmethod
+    def extract_yaw(quat):
+        w, x, y, z = quat
+        return np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+    def update(self, data, dt):
+        yaw = self.extract_yaw(data.qpos[3:7])
+
+        if self.target_yaw is None:
+            self.target_yaw = yaw
+            return np.zeros(4)
+
+        error = self.target_yaw - yaw
+        error = (error + np.pi) % (2 * np.pi) - np.pi
+
+        self.integral = np.clip(self.integral + error * dt,
+                                -self.max_integral, self.max_integral)
+
+        yaw_rate = data.sensordata[self.gyro_adr + 2]
+
+        correction = self.kp * error - self.kd * yaw_rate + self.ki * self.integral
+        correction = np.clip(correction, -self.max_correction, self.max_correction)
+
+        return np.array([0.0, 0.0, -correction, +correction])
 
 
 class IKTrotGaitController:
@@ -130,7 +167,7 @@ class IKTrotGaitController:
         self.ik_tables = ik_tables
         self.frequency = FREQUENCY
 
-    def get_walking_ctrl(self, t):
+    def get_walking_ctrl(self, t, hip_corrections=None):
         ctrl = np.zeros(12)
         for leg in range(4):
             phase = (self.frequency * t + PHASE_OFFSETS[leg]) % 1.0
@@ -140,6 +177,8 @@ class IKTrotGaitController:
             frac = idx_float - int(idx_float)
 
             angles = (1 - frac) * self.ik_tables[leg, idx0] + frac * self.ik_tables[leg, idx1]
+            if hip_corrections is not None:
+                angles[0] += hip_corrections[leg]
             ctrl[CTRL_SLICES[leg]] = angles
         return ctrl
 
@@ -170,9 +209,11 @@ def main():
               f"calf range={np.degrees(calf_range):.1f}deg")
 
     gait = IKTrotGaitController(ik_tables)
+    yaw_pid = YawPIDController(model)
     print(f"\nFrequency: {gait.frequency} Hz")
     print(f"Step heights: {[f'{h*1000:.0f}mm' for h in STEP_HEIGHTS]}")
     print(f"Stride: {STRIDE*1000:.0f}mm")
+    print(f"Yaw PID: Kp={yaw_pid.kp}, Kd={yaw_pid.kd}, Ki={yaw_pid.ki}")
 
     mujoco.mj_resetData(model, data)
     mujoco.mj_forward(model, data)
@@ -199,7 +240,8 @@ def main():
                     print("\nWalking started!")
 
                 walk_time = elapsed - walk_start_time
-                data.ctrl[:] = gait.get_walking_ctrl(walk_time)
+                hip_corr = yaw_pid.update(data, model.opt.timestep)
+                data.ctrl[:] = gait.get_walking_ctrl(walk_time, hip_corrections=hip_corr)
 
             mujoco.mj_step(model, data)
             step += 1
@@ -214,9 +256,16 @@ def main():
             if walk_start_time and step % 2500 == 0:
                 pos = data.qpos[0:3]
                 walk_elapsed = elapsed - walk_start_time
+                yaw = yaw_pid.extract_yaw(data.qpos[3:7])
+                yaw_err = 0.0
+                if yaw_pid.target_yaw is not None:
+                    yaw_err = yaw_pid.target_yaw - yaw
+                    yaw_err = (yaw_err + np.pi) % (2 * np.pi) - np.pi
                 print(
                     f"Walk time: {walk_elapsed:.1f}s, "
-                    f"Position: [{pos[0]:.3f}, {pos[1]:.3f}, {pos[2]:.3f}]"
+                    f"Pos: [{pos[0]:.3f}, {pos[1]:.3f}, {pos[2]:.3f}], "
+                    f"Yaw: {np.degrees(yaw):.1f}deg, "
+                    f"Yaw err: {np.degrees(yaw_err):.1f}deg"
                 )
 
     print("\nSimulation ended.")
