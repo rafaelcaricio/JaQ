@@ -109,13 +109,16 @@ Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml
 **IK trot gait demo** (`trot_gait_demo.py`):
 - Iterative Jacobian-based IK pre-computes foot trajectories into lookup tables (40 samples/cycle).
 - Yaw PID heading controller reads IMU gyro + freejoint quaternion to dynamically correct drift via front hip offsets.
-- PID gains (Kp=0.4, Kd=0.05, Ki=0.02) tuned via headless sweeps: 2.8% drift ratio (was 65.9% with static bias, 111.8% uncorrected).
-- Correction applied to front legs only: `[0, 0, -corr, +corr]` for `[RB, LB, RF, FL]`.
-- Yaw extracted from freejoint `qpos[3:7]`, not the `framequat` sensor (body frame is rotated ~90deg in world frame due to CAD export).
+- Optional lateral position correction (cascaded outer loop) steers robot back to original path: 2.0% drift ratio, or 4.0% under 0.5N lateral disturbance.
+- PID gains (Kp=0.4, Kd=0.05, Ki=0.02) tuned via headless sweeps. Kd=0.05 is a sharp optimum — the gyro z-component correctly tracks world-frame yaw rate.
+- Correction applied to front legs only: `[0, 0, -corr, +corr]` for `[RB, LB, RF, FL]`. Back-leg correction disrupts trot diagonal symmetry.
+- Yaw extracted via `get_yaw()` abstraction — uses `qpos[3:7]` in simulation, designed to swap for BNO055 fused orientation on real hardware.
+- The `framequat` sensor is NOT suitable for yaw (body frame rotated ~90deg due to CAD export). Pure gyro integration drifts due to gait-induced tilt bias.
 
 **Walking controller** (`walk_controller.py`):
 - Phase-based gait scheduler with configurable duty factor, cycle time, and per-leg phase offsets.
 - Gaits: trot (diagonal pairs, 50% duty, 0.4s cycle), walk (sequential, 75% duty, 1.0s cycle), pace (lateral pairs, 50% duty, 0.5s cycle).
+- Yaw PID heading controller shared with trot gait demo. Turn commands (,/.) adjust PID target heading at 0.3 rad/s.
 - Keyboard control: G=go/stop, Z/X/V=trot/walk/pace, =/- speed, ,/. turn, \`=reset.
 - Smooth cosine interpolation during swing, linear push during stance, exponential smoothing for transitions.
 
@@ -130,6 +133,6 @@ Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
-- **MuJoCo Simulation**: IK trot gait with yaw PID heading controller (2.8% drift), interactive walking controller with trot/walk/pace gaits
+- **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
 - **Robot Firmware**: Scaffold only
 - **Next milestone**: Port kinematics from C++ to Rust, implement forward/inverse kinematics

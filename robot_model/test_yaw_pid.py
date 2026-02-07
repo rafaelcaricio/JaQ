@@ -28,18 +28,19 @@ SIM_DURATION = 60.0
 STAND_DURATION = 2.0
 STATIC_HIP_BIAS = np.array([0.0, 0.0, 0.08, -0.08])
 DISTURBANCE_TIME = 30.0
-DISTURBANCE_FORCE = np.array([0.0, 0.5, 0.0, 0.0, 0.0, 0.0])
+DISTURBANCE_FORCE_LIGHT = np.array([0.0, 0.5, 0.0, 0.0, 0.0, 0.0])
+DISTURBANCE_FORCE_HEAVY = np.array([0.0, 2.0, 0.0, 0.0, 0.0, 0.0])
 DISTURBANCE_DURATION = 0.5
 
 
 def run_scenario(name, model, ik_tables, use_pid=False, use_static_bias=False,
-                 apply_disturbance=False):
+                 disturbance_force=None, lateral_correction=False):
     data = mujoco.MjData(model)
     mujoco.mj_resetData(model, data)
     mujoco.mj_forward(model, data)
 
     gait = IKTrotGaitController(ik_tables)
-    yaw_pid = YawPIDController(model) if use_pid else None
+    yaw_pid = YawPIDController(model, lateral_correction=lateral_correction) if use_pid else None
 
     initial_pos = None
     dt = model.opt.timestep
@@ -70,10 +71,10 @@ def run_scenario(name, model, ik_tables, use_pid=False, use_static_bias=False,
             else:
                 data.ctrl[:] = gait.get_walking_ctrl(walk_time)
 
-            if apply_disturbance and walk_start:
+            if disturbance_force is not None and walk_start:
                 walk_elapsed = t - walk_start
                 if DISTURBANCE_TIME <= walk_elapsed < DISTURBANCE_TIME + DISTURBANCE_DURATION:
-                    data.xfrc_applied[1] = DISTURBANCE_FORCE
+                    data.xfrc_applied[1] = disturbance_force
 
         mujoco.mj_step(model, data)
         t += dt
@@ -83,7 +84,7 @@ def run_scenario(name, model, ik_tables, use_pid=False, use_static_bias=False,
             yaw = 0.0
             yaw_err = 0.0
             if yaw_pid:
-                yaw = yaw_pid.extract_yaw(data.qpos[3:7])
+                yaw = yaw_pid.get_yaw(data, dt)
                 if yaw_pid.target_yaw is not None:
                     yaw_err = yaw_pid.target_yaw - yaw
                     yaw_err = (yaw_err + np.pi) % (2 * np.pi) - np.pi
@@ -163,9 +164,27 @@ def main():
         "3. Yaw PID controller",
         model, ik_tables, use_pid=True)
 
-    results['pid_dist'] = run_scenario(
-        "4. Yaw PID + lateral disturbance at t=30s",
-        model, ik_tables, use_pid=True, apply_disturbance=True)
+    results['pid_light'] = run_scenario(
+        "4. Yaw PID + 0.5N lateral push at t=30s",
+        model, ik_tables, use_pid=True, disturbance_force=DISTURBANCE_FORCE_LIGHT)
+
+    results['pid_heavy'] = run_scenario(
+        "5. Yaw PID + 2.0N lateral push at t=30s",
+        model, ik_tables, use_pid=True, disturbance_force=DISTURBANCE_FORCE_HEAVY)
+
+    results['pid_lat'] = run_scenario(
+        "6. Yaw+Lateral PID",
+        model, ik_tables, use_pid=True, lateral_correction=True)
+
+    results['pid_lat_light'] = run_scenario(
+        "7. Yaw+Lateral PID + 0.5N push",
+        model, ik_tables, use_pid=True, lateral_correction=True,
+        disturbance_force=DISTURBANCE_FORCE_LIGHT)
+
+    results['pid_lat_heavy'] = run_scenario(
+        "8. Yaw+Lateral PID + 2.0N push",
+        model, ik_tables, use_pid=True, lateral_correction=True,
+        disturbance_force=DISTURBANCE_FORCE_HEAVY)
 
     print(f"\n{'='*60}")
     print("  SUMMARY")
@@ -175,7 +194,11 @@ def main():
     for key, label in [('none', 'No correction'),
                        ('static', 'Static HIP_BIAS'),
                        ('pid', 'Yaw PID'),
-                       ('pid_dist', 'Yaw PID + disturbance')]:
+                       ('pid_light', 'Yaw PID + 0.5N'),
+                       ('pid_heavy', 'Yaw PID + 2.0N'),
+                       ('pid_lat', 'Yaw+Lateral PID'),
+                       ('pid_lat_light', 'Yaw+Lat PID + 0.5N'),
+                       ('pid_lat_heavy', 'Yaw+Lat PID + 2.0N')]:
         r = results[key]
         print(f"  {label:<35} {r['drift_ratio']:>11.1%} {r['dx']:>9.3f}m")
 

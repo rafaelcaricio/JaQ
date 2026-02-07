@@ -2,8 +2,8 @@
 """
 Interactive walking controller for JaQ robot in MuJoCo.
 
-Uses the CAD-accurate model (scene.xml) with predefined gaits
-and keyboard control.
+Uses the CAD-accurate model (scene.xml) with predefined gaits,
+a yaw PID heading controller for drift correction, and keyboard control.
 
 Controls (keys chosen to avoid MuJoCo viewer conflicts):
     G      - Go / stop walking
@@ -12,8 +12,8 @@ Controls (keys chosen to avoid MuJoCo viewer conflicts):
     V      - Pace gait (lateral pairs)
     =/+    - Speed up
     -/_    - Speed down
-    ,/<    - Turn left
-    ./>    - Turn right
+    ,/<    - Turn left (adjusts PID target heading)
+    ./>    - Turn right (adjusts PID target heading)
     `      - Reset robot position
     ESC    - Quit
 
@@ -28,6 +28,7 @@ import numpy as np
 import time
 import sys
 from pathlib import Path
+from trot_gait_demo import YawPIDController
 
 RB, LB, RF, FL = 0, 1, 2, 3
 LEG_NAMES = ["RB", "LB", "RF", "FL"]
@@ -105,38 +106,35 @@ class TrajectoryGenerator:
     def __init__(self):
         self.stride_length = 0.15
         self.step_height = 0.08
-        self.turn_rate = 0.0
 
     def get_leg_targets(self, leg, phase, is_swing):
         fwd = THIGH_FWD_SIGN[leg]
-        hleft = HIP_LEFT_SIGN[leg]
-
-        turn_hip = hleft * self.turn_rate * 0.08
 
         if is_swing:
             t = phase
             interp = 0.5 * (1.0 - np.cos(np.pi * t))
-            # Thigh sweeps from back to front
             thigh = fwd * self.stride_length * (2.0 * interp - 1.0)
-            # Calf tucks for foot clearance (negative = lift for all legs)
             calf = -self.step_height * np.sin(np.pi * t)
-            hip = turn_hip
+            hip = 0.0
         else:
             t = phase
-            # Thigh pushes from front to back (propulsion)
             thigh = fwd * self.stride_length * (1.0 - 2.0 * t)
             calf = 0.0
-            hip = turn_hip
+            hip = 0.0
 
         return np.array([hip, thigh, calf])
 
 
 class WalkingController:
-    def __init__(self):
+    TURN_RATE = 0.3
+
+    def __init__(self, yaw_pid):
         self.scheduler = GaitScheduler("trot")
         self.trajectory = TrajectoryGenerator()
+        self.yaw_pid = yaw_pid
         self.walking = False
         self.speed_scale = 1.0
+        self.turn_direction = 0
         self._prev_ctrl = np.zeros(12)
 
     def set_gait(self, gait_type):
@@ -147,19 +145,24 @@ class WalkingController:
         self.trajectory.stride_length = 0.15 * self.speed_scale
         self.trajectory.step_height = 0.08 * self.speed_scale
 
-    def update(self, dt):
+    def update(self, data, dt):
+        if self.yaw_pid.target_yaw is not None and self.turn_direction != 0:
+            self.yaw_pid.target_yaw += self.turn_direction * self.TURN_RATE * dt
+
         if not self.walking:
             self._prev_ctrl *= 0.95
             return self._prev_ctrl.copy()
+
+        hip_corrections = self.yaw_pid.update(data, dt)
 
         self.scheduler.advance(dt * self.speed_scale)
 
         ctrl = np.zeros(12)
         for leg in range(4):
             phase, is_swing = self.scheduler.get_leg_state(leg)
-            ctrl[LEG_SLICES[leg]] = self.trajectory.get_leg_targets(
-                leg, phase, is_swing
-            )
+            targets = self.trajectory.get_leg_targets(leg, phase, is_swing)
+            targets[0] += hip_corrections[leg]
+            ctrl[LEG_SLICES[leg]] = targets
 
         alpha = 0.4
         smoothed = alpha * ctrl + (1.0 - alpha) * self._prev_ctrl
@@ -185,7 +188,8 @@ def main():
     mujoco.mj_resetData(model, data)
     mujoco.mj_forward(model, data)
 
-    controller = WalkingController()
+    yaw_pid = YawPIDController(model)
+    controller = WalkingController(yaw_pid)
 
     def key_callback(key):
         if key == 71:  # G - go/stop
@@ -208,21 +212,26 @@ def main():
             controller.set_speed(controller.speed_scale - 0.1)
             print(f"\n>> Speed: {controller.speed_scale:.1f}x")
         elif key == 44:  # , turn left
-            controller.trajectory.turn_rate = np.clip(
-                controller.trajectory.turn_rate + 0.2, -1.0, 1.0
-            )
-            print(f"\n>> Turn: {controller.trajectory.turn_rate:+.1f}")
+            controller.turn_direction = min(controller.turn_direction + 1, 1)
+            if controller.turn_direction == 0:
+                print("\n>> Turn: STRAIGHT")
+            else:
+                print(f"\n>> Turn: {'LEFT' if controller.turn_direction > 0 else 'RIGHT'}")
         elif key == 46:  # . turn right
-            controller.trajectory.turn_rate = np.clip(
-                controller.trajectory.turn_rate - 0.2, -1.0, 1.0
-            )
-            print(f"\n>> Turn: {controller.trajectory.turn_rate:+.1f}")
+            controller.turn_direction = max(controller.turn_direction - 1, -1)
+            if controller.turn_direction == 0:
+                print("\n>> Turn: STRAIGHT")
+            else:
+                print(f"\n>> Turn: {'LEFT' if controller.turn_direction > 0 else 'RIGHT'}")
         elif key == 96:  # ` reset
             mujoco.mj_resetData(model, data)
             mujoco.mj_forward(model, data)
             controller.walking = False
             controller._prev_ctrl[:] = 0
             controller.scheduler.phase = 0.0
+            controller.turn_direction = 0
+            yaw_pid.target_yaw = None
+            yaw_pid.integral = 0.0
             print("\n>> RESET")
 
     print("\nControls:")
@@ -250,7 +259,7 @@ def main():
         while viewer.is_running():
             step_start = time.time()
 
-            data.ctrl[:] = controller.update(model.opt.timestep)
+            data.ctrl[:] = controller.update(data, model.opt.timestep)
             mujoco.mj_step(model, data)
             step += 1
 
@@ -269,8 +278,14 @@ def main():
             now = time.time()
             if controller.walking and now - last_print > 3.0:
                 pos = data.qpos[0:3]
+                yaw = yaw_pid.get_yaw(data, model.opt.timestep)
+                yaw_err = 0.0
+                if yaw_pid.target_yaw is not None:
+                    yaw_err = yaw_pid.target_yaw - yaw
+                    yaw_err = (yaw_err + np.pi) % (2 * np.pi) - np.pi
                 print(
                     f"  pos=[{pos[0]:+.3f}, {pos[1]:+.3f}, {pos[2]:.3f}] "
+                    f"yaw={np.degrees(yaw):+.1f}deg err={np.degrees(yaw_err):+.1f}deg "
                     f"gait={controller.scheduler.gait_type} "
                     f"speed={controller.speed_scale:.1f}x"
                 )

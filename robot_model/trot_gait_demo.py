@@ -124,7 +124,7 @@ def precompute_ik_tables(model, data):
 
 
 class YawPIDController:
-    def __init__(self, model):
+    def __init__(self, model, lateral_correction=False):
         self.kp = 0.4
         self.kd = 0.05
         self.ki = 0.02
@@ -132,6 +132,12 @@ class YawPIDController:
         self.max_integral = 0.5
         self.max_correction = 0.12
         self.target_yaw = None
+
+        self.lateral_correction = lateral_correction
+        self.lateral_kp = 0.5
+        self.max_yaw_offset = 0.15
+        self.initial_pos = None
+        self.base_target_yaw = None
 
         self.gyro_adr = model.sensor_adr[
             mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "imu_gyro")]
@@ -141,12 +147,27 @@ class YawPIDController:
         w, x, y, z = quat
         return np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 
+    def get_yaw(self, data, dt):
+        return self.extract_yaw(data.qpos[3:7])
+
     def update(self, data, dt):
-        yaw = self.extract_yaw(data.qpos[3:7])
+        yaw = self.get_yaw(data, dt)
 
         if self.target_yaw is None:
             self.target_yaw = yaw
+            self.base_target_yaw = yaw
+            self.initial_pos = data.qpos[0:2].copy()
             return np.zeros(4)
+
+        if self.lateral_correction and self.initial_pos is not None:
+            dx = data.qpos[0] - self.initial_pos[0]
+            dy = data.qpos[1] - self.initial_pos[1]
+            cos_h = np.cos(self.base_target_yaw)
+            sin_h = np.sin(self.base_target_yaw)
+            lateral_error = -sin_h * dx + cos_h * dy
+            yaw_offset = -self.lateral_kp * lateral_error
+            yaw_offset = np.clip(yaw_offset, -self.max_yaw_offset, self.max_yaw_offset)
+            self.target_yaw = self.base_target_yaw + yaw_offset
 
         error = self.target_yaw - yaw
         error = (error + np.pi) % (2 * np.pi) - np.pi
@@ -209,7 +230,7 @@ def main():
               f"calf range={np.degrees(calf_range):.1f}deg")
 
     gait = IKTrotGaitController(ik_tables)
-    yaw_pid = YawPIDController(model)
+    yaw_pid = YawPIDController(model, lateral_correction=True)
     print(f"\nFrequency: {gait.frequency} Hz")
     print(f"Step heights: {[f'{h*1000:.0f}mm' for h in STEP_HEIGHTS]}")
     print(f"Stride: {STRIDE*1000:.0f}mm")
@@ -256,7 +277,7 @@ def main():
             if walk_start_time and step % 2500 == 0:
                 pos = data.qpos[0:3]
                 walk_elapsed = elapsed - walk_start_time
-                yaw = yaw_pid.extract_yaw(data.qpos[3:7])
+                yaw = yaw_pid.get_yaw(data, model.opt.timestep)
                 yaw_err = 0.0
                 if yaw_pid.target_yaw is not None:
                     yaw_err = yaw_pid.target_yaw - yaw
