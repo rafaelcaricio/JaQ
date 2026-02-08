@@ -17,8 +17,8 @@ full-scale training on a Linux desktop with an NVIDIA RTX 4060 GPU.
 
 ```bash
 # 1. Clone and enter the project
-git clone <repo-url> JaQ_robotdog
-cd JaQ_robotdog
+git clone git@github.com:rafaelcaricio/caramelo_robot.git
+cd caramelo_robot
 
 # 2. Create Python 3.12 venv (MuJoCo doesn't support 3.13t)
 python3.12 -m venv .venv
@@ -68,7 +68,7 @@ tensorboard --logdir runs_mjx/
 ### Hyperparameter Tuning
 
 If the robot learns to stand but not walk after 10M+ steps, try:
-- Increase velocity reward weight (currently 0.35) in `mjx/jaq_env.py` REWARD_WEIGHTS
+- Increase velocity reward weight (currently 0.35) in `robot_model/QuadrupedRL/mjx/jaq_env.py` REWARD_WEIGHTS
 - Decrease alive reward weight (currently 0.10) to stop rewarding passive standing
 - Increase `--entropy-cost` (currently 0.01) to encourage exploration
 - Try `--learning-rate 1e-4` for more stable late-stage learning
@@ -110,14 +110,14 @@ Brax PPO (asymmetric actor-critic)
 
 | File | Purpose |
 |------|---------|
-| `mjx/jaq_env.py` | Brax PipelineEnv: obs, reward, reset, step, CPG integration |
-| `mjx/cpg_jax.py` | Pure JAX CPG oscillator + trajectory (JIT-compatible) |
-| `mjx/train_mjx.py` | Brax PPO training entry point |
-| `mjx/evaluate_mjx.py` | Headless stats + MuJoCo viewer evaluation |
-| `mjx/xmls/jaq_mjx.xml` | MJX robot model (primitive collision geoms) |
-| `mjx/xmls/scene_mjx.xml` | Scene: robot + floor + sensors |
+| `robot_model/QuadrupedRL/mjx/jaq_env.py` | Brax PipelineEnv: obs, reward, reset, step, CPG integration |
+| `robot_model/QuadrupedRL/mjx/cpg_jax.py` | Pure JAX CPG oscillator + trajectory (JIT-compatible) |
+| `robot_model/QuadrupedRL/mjx/train_mjx.py` | Brax PPO training entry point |
+| `robot_model/QuadrupedRL/mjx/evaluate_mjx.py` | Headless stats + MuJoCo viewer evaluation |
+| `robot_model/QuadrupedRL/mjx/xmls/jaq_mjx.xml` | MJX robot model (primitive collision geoms) |
+| `robot_model/QuadrupedRL/mjx/xmls/scene_mjx.xml` | Scene: robot + floor + sensors |
 
-### Reward Terms (in jaq_env.py)
+### Reward Terms (in robot_model/QuadrupedRL/mjx/jaq_env.py)
 
 | Term | Weight | What It Rewards |
 |------|--------|-----------------|
