@@ -90,6 +90,25 @@ cd ..
 ../../.venv/bin/mjpython QuadrupedRL/cpg_demo.py
 ```
 
+**MJX GPU-Accelerated Training** — JAX/Brax PPO with MuJoCo MJX backend:
+```bash
+cd robot_model/QuadrupedRL
+# Install MJX dependencies
+pip install mujoco-mjx jax jaxlib brax ml-collections tensorboardX
+
+# Smoke test on macOS CPU (4 envs, 100K steps)
+PYTHONPATH=./ python mjx/train_mjx.py --num-envs 4 --num-timesteps 100000
+
+# Full training on GPU (2048 envs, 100M steps)
+PYTHONPATH=./ python mjx/train_mjx.py --num-envs 2048 --num-timesteps 100000000 --run-name jaq_v1
+
+# Evaluate (headless)
+PYTHONPATH=./ python mjx/evaluate_mjx.py --checkpoint checkpoints_mjx/jaq_v1/final_model
+
+# Evaluate (viewer, requires mjpython on macOS)
+PYTHONPATH=./ ../../.venv/bin/mjpython mjx/evaluate_mjx.py --checkpoint checkpoints_mjx/jaq_v1/final_model --viewer
+```
+
 **Legacy Tianshou** — uses qdpgym framework with PyBullet and MuJoCo backends. Training and visualization scripts in `example/`.
 
 ## Architecture
@@ -170,10 +189,34 @@ Pipeline: RL Policy → CPG Module → qdpgym Environment
 - Viewer mode: MuJoCo passive viewer with real-time policy execution.
 - Supports fixed velocity commands (`--cmd vx vy yaw`), deterministic mode, checkpoint loading.
 
+### MJX Training Pipeline (robot_model/QuadrupedRL/mjx/)
+
+GPU-accelerated version of the CPG locomotion pipeline using MuJoCo MJX + JAX + Brax PPO.
+
+**Key files**:
+- `xmls/jaq_mjx.xml` — MJX-optimized robot model with primitive collision geoms (boxes/capsules replacing mesh geoms)
+- `xmls/scene_mjx.xml` — Scene with floor, IMU sensors, and foot position/velocity sensors
+- `cpg_jax.py` — Pure JAX CPG module (oscillator + trajectory), JIT-compatible port of `cpg/oscillator.py` + `cpg/trajectory.py`
+- `jaq_env.py` — `JaqCPGEnv(PipelineEnv)`: Brax environment with asymmetric actor-critic obs (60-dim actor, 107-dim critic), 6-term reward, CPG integration
+- `train_mjx.py` — Training entry point using Brax PPO with `policy_obs_key='state'` and `value_obs_key='privileged_state'`
+- `evaluate_mjx.py` — Headless stats + MuJoCo viewer evaluation
+
+**MJX model differences from robot.xml**:
+- All mesh geoms replaced with primitive collision geoms (boxes, capsules, spheres)
+- Collision filtering: torso=contype 4, legs=contype 2, floor conaffinity=7 (prevents internal body collisions)
+- Newton solver required by MJX: `solver="Newton" iterations="4" ls_iterations="8"`
+- Robot stands from keyframe at q[2]≈-0.096 (same as original model)
+- Foot sphere geoms kept identical to original
+
+**Brax PPO integration**:
+- Dict observations: `{'state': actor_obs_60, 'privileged_state': critic_obs_107}`
+- Brax natively supports `policy_obs_key`/`value_obs_key` for asymmetric actor-critic
+- Network: (256, 256) Tanh for both policy and value, matching the PyTorch pipeline
+
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
 - **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
-- **Reinforcement Learning**: CPG + PPO pipeline complete — CPG module, asymmetric task, CleanRL PPO training, evaluation/visualization. Ready for training runs.
+- **Reinforcement Learning**: CPG + PPO pipeline complete with two backends: (1) CleanRL PyTorch + qdpgym (CPU, ~200 SPS), (2) MJX + Brax PPO (GPU-accelerated, JAX). MJX pipeline ready for large-scale training on GPU.
 - **Robot Firmware**: Scaffold only
-- **Next milestone**: Train locomotion policy, sim-to-real transfer
+- **Next milestone**: Run MJX training on GPU (RTX 4060), tune reward/hyperparams, sim-to-real transfer

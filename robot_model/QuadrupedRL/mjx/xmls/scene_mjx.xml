@@ -1,0 +1,23 @@
+<mujoco model="jaq_mjx_scene">
+  <include file="jaq_mjx.xml"/>
+
+  <worldbody>
+    <light pos="0 0 3.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="100 100 0.1" contype="1" conaffinity="7"/>
+  </worldbody>
+
+  <sensor>
+    <gyro name="imu_gyro" site="imu_site"/>
+    <accelerometer name="imu_accel" site="imu_site"/>
+    <velocimeter name="imu_velocimeter" site="imu_site"/>
+    <framequat name="body_quat" objtype="body" objname="body"/>
+    <framepos name="rb_foot_pos" objtype="site" objname="rb_foot_site"/>
+    <framepos name="lb_foot_pos" objtype="site" objname="lb_foot_site"/>
+    <framepos name="rf_foot_pos" objtype="site" objname="rf_foot_site"/>
+    <framepos name="fl_foot_pos" objtype="site" objname="fl_foot_site"/>
+    <framelinvel name="rb_foot_vel" objtype="site" objname="rb_foot_site"/>
+    <framelinvel name="lb_foot_vel" objtype="site" objname="lb_foot_site"/>
+    <framelinvel name="rf_foot_vel" objtype="site" objname="rf_foot_site"/>
+    <framelinvel name="fl_foot_vel" objtype="site" objname="fl_foot_site"/>
+  </sensor>
+</mujoco>
