@@ -13,6 +13,7 @@ JaQ is a robotic quadruped dog with 12 Feetech SCS225-C006 servos (3 per leg x 4
 JaQ_robotdog/
 ├── control_app/        # Tauri v2 control app (Rust + React/TypeScript)
 ├── robot_model/        # MuJoCo simulation, gaits, and IK
+│   └── QuadrupedRL/    # Reinforcement learning (CPG + PPO)
 ├── robot-firmware/     # Embedded Rust firmware (scaffold)
 ├── DesktopApp/         # Legacy C++ desktop app (FLTK)
 ├── CADFiles/           # 3D printable STL files and FreeCAD source
@@ -80,6 +81,41 @@ python test_yaw_pid.py
 ```
 
 macOS requires `mjpython` for Apple Silicon GUI rendering.
+
+## Reinforcement Learning
+
+CPG-based locomotion training using PPO. A Central Pattern Generator (CPG) with 4 coupled phase oscillators produces rhythmic joint targets, while the RL policy learns CPG parameters (frequency offsets, stride amplitudes, step heights) to track velocity commands.
+
+### Setup
+
+```bash
+source .venv/bin/activate
+pip install torch gymnasium pyyaml tensorboard
+```
+
+### Training
+
+```bash
+cd robot_model/QuadrupedRL
+PYTHONPATH=./ python train_cpg.py --config configs/jaq_cpg_flat.yaml --run-name jaq_v1
+```
+
+### Evaluation
+
+```bash
+# Headless (reward stats)
+PYTHONPATH=./ python evaluate_cpg.py --checkpoint checkpoints/jaq_v1/final.pt
+
+# Visual (MuJoCo viewer)
+PYTHONPATH=./ ../../.venv/bin/mjpython evaluate_cpg.py \
+    --checkpoint checkpoints/jaq_v1/final.pt --viewer
+
+# CPG demo without RL (visual validation of oscillator)
+cd ..
+../../.venv/bin/mjpython QuadrupedRL/cpg_demo.py
+```
+
+Uses asymmetric actor-critic: the actor sees 60 hardware-available dims, the critic sees 107 dims including privileged simulation data. See [robot_model/QuadrupedRL/README.md](robot_model/QuadrupedRL/README.md) for full details.
 
 ### Walking Controller Keyboard Controls
 
@@ -164,8 +200,9 @@ cmake . && make
 
 - **Control App**: Full 12-servo control with React UI
 - **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
+- **Reinforcement Learning**: CPG + PPO pipeline complete (train, evaluate, visualize). Ready for training runs.
 - **Robot Firmware**: Scaffold only
-- **Next milestone**: Port kinematics from C++ to Rust, implement forward/inverse kinematics
+- **Next milestone**: Train locomotion policy, sim-to-real transfer
 
 ## License
 

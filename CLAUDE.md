@@ -74,7 +74,23 @@ python3 update_servo_mass.py robot.xml
 
 ### Reinforcement Learning (robot_model/QuadrupedRL/)
 
-Uses qdpgym framework with PyBullet and MuJoCo backends. Training and visualization scripts in `example/`.
+Two training approaches available:
+
+**CPG Locomotion (primary)** — CleanRL single-file PPO with Central Pattern Generator:
+```bash
+cd robot_model/QuadrupedRL
+PYTHONPATH=./ python train_cpg.py --config configs/jaq_cpg_flat.yaml --run-name jaq_v1
+
+# Evaluate
+PYTHONPATH=./ python evaluate_cpg.py --checkpoint checkpoints/jaq_v1/final.pt
+PYTHONPATH=./ ../../.venv/bin/mjpython evaluate_cpg.py --checkpoint checkpoints/jaq_v1/final.pt --viewer
+
+# CPG visual demo (no RL, from robot_model/ directory)
+cd ..
+../../.venv/bin/mjpython QuadrupedRL/cpg_demo.py
+```
+
+**Legacy Tianshou** — uses qdpgym framework with PyBullet and MuJoCo backends. Training and visualization scripts in `example/`.
 
 ## Architecture
 
@@ -130,9 +146,34 @@ Exported from Onshape CAD using `onshape-to-robot`. `scene.xml` loads `robot.xml
 - **Servo IDs**: 1–12 (3 per leg: hip, thigh/knee, calf/ankle)
 - **Key registers**: goal position (42/43), goal time (44/45), goal speed (46/47), present position (56/57), torque enable (40)
 
+### CPG Locomotion Architecture (robot_model/QuadrupedRL/)
+
+Pipeline: RL Policy → CPG Module → qdpgym Environment
+
+**CPG Module** (`cpg/`):
+- `oscillator.py` — 4 coupled phase oscillators with trot coupling matrix. Equation: `dphi_i/dt = omega_base + delta_omega_i + K * sum(sin(phi_j - phi_i - psi_ij))`. Base freq 2.0 Hz, coupling K=5.0.
+- `trajectory.py` — Maps phase to foot offset (swing: parabolic lift, stance: linear push), then analytical IK to joint angles. `CPGModule.step(action)` takes 12 CPG params and returns 12 joint targets.
+
+**Task** (`tasks/cpg_locomotion.py`):
+- Asymmetric actor-critic: actor obs = 60 dims (cmd, gravity, gyro, velocimeter, joint pos/vel, last action, CPG phases/freqs), critic obs = 107 dims (actor + foot contacts, forces, height, foot pos, true velocity, rpy, torso contact, torques).
+- 6-term reward with global coeff 0.05: velocity(0.35), yaw_rate(0.20), orientation(0.15), energy(0.10), foot_slip(0.10), alive(0.10).
+- Observation returned as flat 107-dim array; training script slices `obs[:60]` for actor.
+- CPG state set externally via `task.set_cpg_state(phases, frequencies)`.
+
+**Training** (`train_cpg.py`):
+- CleanRL-style single-file PPO. `AsymmetricActorCritic` network: separate actor (60→[256,256]→12) and critic (107→[256,256]→1) with Tanh activations, orthogonal init.
+- `CPGVecEnvWrapper`: manages N environments + N CPG modules. Policy outputs CPG params, wrapper converts to joint targets.
+- Config in `configs/jaq_cpg_flat.yaml`: 16 envs, 4096 steps/collect, 512 minibatch, 10 epochs, lr=3e-4 with decay.
+
+**Evaluation** (`evaluate_cpg.py`):
+- Headless mode: N episodes with reward breakdown per term.
+- Viewer mode: MuJoCo passive viewer with real-time policy execution.
+- Supports fixed velocity commands (`--cmd vx vy yaw`), deterministic mode, checkpoint loading.
+
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
 - **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
+- **Reinforcement Learning**: CPG + PPO pipeline complete — CPG module, asymmetric task, CleanRL PPO training, evaluation/visualization. Ready for training runs.
 - **Robot Firmware**: Scaffold only
-- **Next milestone**: Port kinematics from C++ to Rust, implement forward/inverse kinematics
+- **Next milestone**: Train locomotion policy, sim-to-real transfer

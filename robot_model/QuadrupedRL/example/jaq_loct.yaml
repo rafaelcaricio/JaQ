@@ -1,0 +1,15 @@
+terrain: plain
+
+reward_coeff: 0.05
+reward_cfg:
+  LinearVelocityReward: 0.34
+  RotationReward: 0.24
+  VerticalLinearPenalty: 0.04
+  RollPitchRatePenalty: 0.04
+  BodyPosturePenalty: 0.04
+  FootSlipPenalty: 0.04
+  BodyCollisionPenalty: 0.04
+  JointConstraintPenalty: 0.04
+  TorquePenalty: 0.02
+  JointMotionPenalty: 0.04
+  ActionSmoothnessReward: 0.04

@@ -1,0 +1,36 @@
+terrain: plain
+terrain_size: 10
+
+cpg:
+  base_freq: 2.0
+  coupling_strength: 5.0
+  max_freq_offset_scale: 3.14159  # pi
+  max_stride: 0.06
+  max_step_height: 0.08
+
+training:
+  seed: 0
+  total_timesteps: 16384000  # ~200 epochs * 16 envs * 4096 steps/collection + overhead
+  num_envs: 16
+  num_steps: 4096
+  num_epochs: 10
+  minibatch_size: 512
+  learning_rate: 0.0003
+  lr_decay: true
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  vf_coef: 0.5
+  ent_coef: 0.01
+  max_grad_norm: 0.5
+  target_kl: null
+  norm_adv: true
+
+network:
+  hidden_sizes: [256, 256]
+  activation: tanh
+  init_log_std: -0.5
+  ortho_init: true
+
+episode:
+  time_limit: 20.0

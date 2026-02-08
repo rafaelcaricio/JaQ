@@ -1,0 +1,174 @@
+<mujoco model="jaq">
+    <compiler angle="radian" meshdir="../meshes/"/>
+    <size njmax="500" nconmax="100"/>
+    <option integrator="Euler"/>
+
+    <default>
+        <joint frictionloss="0.1" armature="0.005" damping="0.5"/>
+        <geom friction="1.0 0.005 0.001" solref="0.02 1" solimp="0.9 0.95 0.001"/>
+    </default>
+
+    <asset>
+        <mesh name="main_body" file="main_body.stl" scale="1 1 1"/>
+        <mesh name="hip_part" file="hip_part.stl" scale="1 1 1"/>
+        <mesh name="thigh_right" file="thight_right.stl" scale="1 1 1"/>
+        <mesh name="thigh_left" file="thigh_left.stl" scale="1 1 1"/>
+        <mesh name="calf" file="calf.stl" scale="1 1 1"/>
+        <mesh name="feetball" file="feetball.stl" scale="1 1 1"/>
+    </asset>
+
+    <worldbody>
+        <body name="torso">
+            <camera name="egocentric" pos=".10 0 .05" xyaxes="0 -1 0 0 0 1" fovy="90"/>
+            <camera name="side_cam" pos="0 -0.5 0.1" mode="track" xyaxes="1 0 0 0 0 1" fovy="90"/>
+            <camera name="back_cam" pos="-0.5 0 0" mode="track" xyaxes="0 -1 0 0 0 1" fovy="90"/>
+            <inertial pos="-0.013 0.0015 0.0" mass="0.393"
+                      diaginertia="0.000533 0.00224 0.00239"/>
+            <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.97 0.53 0.0 0.8" mesh="main_body"
+                  pos="-0.013 0.0015 0.0" quat="0.707 0.707 0 0"/>
+            <geom size="0.08 0.04 0.03" type="box" rgba="0 0 0 0"/>
+            <site name="torso_sensor_site" group="4" size="0.001 0.001 0.001"/>
+
+            <!-- FR (Front Right) = RF in JaQ naming -->
+            <body name="FR_hip" pos="0.070 -0.022 0">
+                <inertial pos="0 -0.015 -0.014" mass="0.062"
+                          diaginertia="2.07e-05 9.8e-06 1.96e-05"/>
+                <joint name="FR_hip_joint" pos="0 0 0" axis="1 0 0" limited="true" range="-1.0 1.0"/>
+                <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.23 0.38 0.71 0.8"
+                      mesh="hip_part" pos="0 -0.018 -0.013" quat="0.5 0.5 0.5 -0.5"/>
+                <geom size="0.02 0.025" pos="0 -0.035 0" quat="0.707 0.707 0 0" type="cylinder" rgba="0 0 0 0"/>
+                <body name="FR_thigh" pos="0 -0.048 -0.016">
+                    <inertial pos="0.03 -0.04 -0.014" mass="0.139"
+                              diaginertia="1.7e-04 1.5e-04 2.9e-04"/>
+                    <joint name="FR_thigh_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-1.5 1.5"/>
+                    <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.5 0.5 0.5 0.8"
+                          mesh="thigh_right" pos="0.038 -0.041 -0.011" quat="0.33 0 0 0.94"/>
+                    <geom size="0.056 0.015 0.015" pos="0.038 -0.056 0" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                    <body name="FR_calf" pos="0.075 -0.082 0">
+                        <inertial pos="0.053 0.006 -0.017" mass="0.038"
+                                  diaginertia="1.1e-05 7.3e-05 6.7e-05"/>
+                        <joint name="FR_calf_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-2.5 -0.3"/>
+                        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.5 0.5 0.5 0.8"
+                              mesh="calf" pos="0.053 0.006 -0.017"/>
+                        <geom size="0.056 0.01 0.01" pos="0.053 0.006 -0.017" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                        <body name="FR_foot" pos="0.106 0.012 -0.017">
+                            <geom name="FR_foot_geom" size="0.015" pos="0 0 0" contype="1" conaffinity="1"
+                                  rgba="0.98 0.71 0.0 0.8"/>
+                        </body>
+                    </body>
+                </body>
+            </body>
+
+            <!-- FL (Front Left) = FL in JaQ naming -->
+            <body name="FL_hip" pos="0.070 0.022 0">
+                <inertial pos="0 0.015 -0.014" mass="0.062"
+                          diaginertia="2.07e-05 9.8e-06 1.96e-05"/>
+                <joint name="FL_hip_joint" pos="0 0 0" axis="1 0 0" limited="true" range="-1.0 1.0"/>
+                <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.23 0.38 0.71 0.8"
+                      mesh="hip_part" pos="0 0.018 -0.013" quat="0.5 -0.5 0.5 0.5"/>
+                <geom size="0.02 0.025" pos="0 0.035 0" quat="0.707 0.707 0 0" type="cylinder" rgba="0 0 0 0"/>
+                <body name="FL_thigh" pos="0 0.048 -0.016">
+                    <inertial pos="0.03 0.04 -0.014" mass="0.139"
+                              diaginertia="1.7e-04 1.5e-04 2.9e-04"/>
+                    <joint name="FL_thigh_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-1.5 1.5"/>
+                    <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.98 0.71 0.0 0.8"
+                          mesh="thigh_left" pos="0.04 0.039 -0.01" quat="0 -0.31 0.95 0"/>
+                    <geom size="0.056 0.015 0.015" pos="0.038 0.056 0" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                    <body name="FL_calf" pos="0.079 0.079 -0.027">
+                        <inertial pos="0.053 0.006 -0.017" mass="0.038"
+                                  diaginertia="1.1e-05 7.3e-05 6.7e-05"/>
+                        <joint name="FL_calf_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-2.5 -0.3"/>
+                        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.5 0.5 0.5 0.8"
+                              mesh="calf" pos="0.053 0.006 -0.017"/>
+                        <geom size="0.056 0.01 0.01" pos="0.053 0.006 -0.017" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                        <body name="FL_foot" pos="0.106 0.012 -0.017">
+                            <geom name="FL_foot_geom" size="0.015" pos="0 0 0" contype="1" conaffinity="1"
+                                  rgba="0.98 0.71 0.0 0.8"/>
+                        </body>
+                    </body>
+                </body>
+            </body>
+
+            <!-- RR (Rear Right) = RB in JaQ naming -->
+            <body name="RR_hip" pos="-0.096 -0.022 0">
+                <inertial pos="0 -0.015 -0.014" mass="0.062"
+                          diaginertia="2.07e-05 9.8e-06 1.96e-05"/>
+                <joint name="RR_hip_joint" pos="0 0 0" axis="1 0 0" limited="true" range="-1.0 1.0"/>
+                <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.23 0.38 0.71 0.8"
+                      mesh="hip_part" pos="0 -0.018 -0.013" quat="0.5 0.5 0.5 -0.5"/>
+                <geom size="0.02 0.025" pos="0 -0.035 0" quat="0.707 0.707 0 0" type="cylinder" rgba="0 0 0 0"/>
+                <body name="RR_thigh" pos="0 -0.048 -0.016">
+                    <inertial pos="0.03 -0.04 -0.014" mass="0.139"
+                              diaginertia="1.7e-04 1.5e-04 2.9e-04"/>
+                    <joint name="RR_thigh_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-1.5 1.5"/>
+                    <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.5 0.5 0.5 0.8"
+                          mesh="thigh_right" pos="0.038 -0.041 -0.011" quat="0.33 0 0 0.94"/>
+                    <geom size="0.056 0.015 0.015" pos="0.038 -0.056 0" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                    <body name="RR_calf" pos="0.075 -0.082 0">
+                        <inertial pos="0.053 0.006 -0.017" mass="0.038"
+                                  diaginertia="1.1e-05 7.3e-05 6.7e-05"/>
+                        <joint name="RR_calf_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-2.5 -0.3"/>
+                        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.5 0.5 0.5 0.8"
+                              mesh="calf" pos="0.053 0.006 -0.017"/>
+                        <geom size="0.056 0.01 0.01" pos="0.053 0.006 -0.017" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                        <body name="RR_foot" pos="0.106 0.012 -0.017">
+                            <geom name="RR_foot_geom" size="0.015" pos="0 0 0" contype="1" conaffinity="1"
+                                  rgba="0.98 0.71 0.0 0.8"/>
+                        </body>
+                    </body>
+                </body>
+            </body>
+
+            <!-- RL (Rear Left) = LB in JaQ naming -->
+            <body name="RL_hip" pos="-0.096 0.022 0">
+                <inertial pos="0 0.015 -0.014" mass="0.062"
+                          diaginertia="2.07e-05 9.8e-06 1.96e-05"/>
+                <joint name="RL_hip_joint" pos="0 0 0" axis="1 0 0" limited="true" range="-1.0 1.0"/>
+                <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.23 0.38 0.71 0.8"
+                      mesh="hip_part" pos="0 0.018 -0.013" quat="0.5 -0.5 0.5 0.5"/>
+                <geom size="0.02 0.025" pos="0 0.035 0" quat="0.707 0.707 0 0" type="cylinder" rgba="0 0 0 0"/>
+                <body name="RL_thigh" pos="0 0.048 -0.016">
+                    <inertial pos="0.03 0.04 -0.014" mass="0.139"
+                              diaginertia="1.7e-04 1.5e-04 2.9e-04"/>
+                    <joint name="RL_thigh_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-1.5 1.5"/>
+                    <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.98 0.71 0.0 0.8"
+                          mesh="thigh_left" pos="0.04 0.039 -0.01" quat="0 -0.31 0.95 0"/>
+                    <geom size="0.056 0.015 0.015" pos="0.038 0.056 0" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                    <body name="RL_calf" pos="0.079 0.079 -0.027">
+                        <inertial pos="0.053 0.006 -0.017" mass="0.038"
+                                  diaginertia="1.1e-05 7.3e-05 6.7e-05"/>
+                        <joint name="RL_calf_joint" pos="0 0 0" axis="0 1 0" limited="true" range="-2.5 -0.3"/>
+                        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.5 0.5 0.5 0.8"
+                              mesh="calf" pos="0.053 0.006 -0.017"/>
+                        <geom size="0.056 0.01 0.01" pos="0.053 0.006 -0.017" quat="0.707 0 0.707 0" type="box" rgba="0 0 0 0"/>
+                        <body name="RL_foot" pos="0.106 0.012 -0.017">
+                            <geom name="RL_foot_geom" size="0.015" pos="0 0 0" contype="1" conaffinity="1"
+                                  rgba="0.98 0.71 0.0 0.8"/>
+                        </body>
+                    </body>
+                </body>
+            </body>
+        </body>
+    </worldbody>
+
+    <actuator>
+        <motor name="FR_hip_joint" joint="FR_hip_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="FR_thigh_joint" joint="FR_thigh_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="FR_calf_joint" joint="FR_calf_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="FL_hip_joint" joint="FL_hip_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="FL_thigh_joint" joint="FL_thigh_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="FL_calf_joint" joint="FL_calf_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="RR_hip_joint" joint="RR_hip_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="RR_thigh_joint" joint="RR_thigh_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="RR_calf_joint" joint="RR_calf_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="RL_hip_joint" joint="RL_hip_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="RL_thigh_joint" joint="RL_thigh_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+        <motor name="RL_calf_joint" joint="RL_calf_joint" gear="1" ctrllimited="true" ctrlrange="-10 10"/>
+    </actuator>
+
+    <sensor>
+        <accelerometer name="torso_accm" site="torso_sensor_site"/>
+        <gyro name="torso_gyro" site="torso_sensor_site"/>
+        <velocimeter name="torso_velm" site="torso_sensor_site"/>
+    </sensor>
+</mujoco>
