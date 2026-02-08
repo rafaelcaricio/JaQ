@@ -16,12 +16,14 @@ from tensorboardX import SummaryWriter
 from mjx.jaq_env import JaqCPGEnv
 
 
-def progress_fn(writer, num_steps, metrics):
+def progress_fn(writer, start_time, num_steps, metrics):
     for k, v in metrics.items():
         writer.add_scalar(f"training/{k}", float(v), num_steps)
-    if num_steps % 10000 == 0:
-        reward = float(metrics.get("eval/episode_reward", 0.0))
-        print(f"  step {num_steps:>10d} | reward {reward:>8.4f}")
+    elapsed = time.time() - start_time
+    reward = float(metrics.get("eval/episode_reward", 0.0))
+    ep_len = float(metrics.get("eval/avg_episode_length", 0.0))
+    sps = float(metrics.get("training/sps", 0.0))
+    print(f"  step {num_steps:>10d} | reward {reward:>8.3f} | ep_len {ep_len:>6.0f} | sps {sps:>6.0f} | {elapsed:>6.0f}s")
 
 
 def parse_args():
@@ -105,7 +107,7 @@ def main():
         normalize_observations=args.normalize_observations,
         seed=args.seed,
         network_factory=network_factory,
-        progress_fn=functools.partial(progress_fn, writer),
+        progress_fn=functools.partial(progress_fn, writer, time.time()),
         restore_checkpoint_path=args.restore,
     )
 

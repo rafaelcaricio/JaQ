@@ -205,7 +205,8 @@ GPU-accelerated version of the CPG locomotion pipeline using MuJoCo MJX + JAX + 
 - All mesh geoms replaced with primitive collision geoms (boxes, capsules, spheres)
 - Collision filtering: torso=contype 4, legs=contype 2, floor conaffinity=7 (prevents internal body collisions)
 - Newton solver required by MJX: `solver="Newton" iterations="4" ls_iterations="8"`
-- Robot stands from keyframe at q[2]≈-0.096 (same as original model)
+- Stance config: thigh=0.15, calf=-0.3 (upright posture, torso ~17cm above floor)
+- Robot stands from keyframe at q[2]≈-0.038, healthy z-range (-0.2, 0.35)
 - Foot sphere geoms kept identical to original
 
 **Brax PPO integration**:
@@ -213,10 +214,21 @@ GPU-accelerated version of the CPG locomotion pipeline using MuJoCo MJX + JAX + 
 - Brax natively supports `policy_obs_key`/`value_obs_key` for asymmetric actor-critic
 - Network: (256, 256) Tanh for both policy and value, matching the PyTorch pipeline
 
+**Critical MJX/JAX quirks** (hard-won lessons):
+- **framequat sensor rotated 90deg**: The `body_quat` framequat sensor reports a 90-degree rotated quaternion due to CAD export body frame orientation. Always use `pipeline_state.q[3:7]` (freejoint quat) for roll/pitch/yaw — NOT the framequat sensor.
+- **MJX contact buffer pre-allocated**: MJX allocates a fixed-size contact buffer with ALL potential contact pairs. Entries with `contact.dist > 0` are separated (no actual contact). Always filter by `contact.dist < 0` before checking foot/torso contacts.
+- **CPU JAX JIT compilation**: First call to Brax PPO train compiles the entire XLA graph. With `normalize_observations=True`, compilation can take 10+ minutes on CPU. Without normalization, ~60s. Use `PYTHONUNBUFFERED=1` for background training runs.
+- **CPU training performance**: ~813 SPS with 4 envs on M1 Pro (19x faster than PyTorch CPU pipeline). 1M steps completes in ~28 minutes.
+
+**Training results** (1M steps, CPU, 4 envs):
+- Reward: 3.9 → 13.8 (robot learns to balance upright for full episodes)
+- Episode length: 167 → 496 out of 500 max steps
+- Robot stands stably but doesn't yet locomote (needs 10-100M+ steps on GPU for velocity reward to dominate)
+
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
 - **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
-- **Reinforcement Learning**: CPG + PPO pipeline complete with two backends: (1) CleanRL PyTorch + qdpgym (CPU, ~200 SPS), (2) MJX + Brax PPO (GPU-accelerated, JAX). MJX pipeline ready for large-scale training on GPU.
+- **Reinforcement Learning**: CPG + PPO pipeline complete with two backends: (1) CleanRL PyTorch + qdpgym (CPU, ~200 SPS), (2) MJX + Brax PPO (GPU-accelerated, JAX, ~813 SPS on CPU). 1M-step CPU training verified — robot balances for full episodes.
 - **Robot Firmware**: Scaffold only
-- **Next milestone**: Run MJX training on GPU (RTX 4060), tune reward/hyperparams, sim-to-real transfer
+- **Next milestone**: GPU training (RTX 4060, 2048 envs, 100M+ steps) for locomotion, reward/hyperparameter tuning, sim-to-real transfer
