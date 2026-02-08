@@ -5,8 +5,8 @@ cpg:
   base_freq: 2.0
   coupling_strength: 5.0
   max_freq_offset_scale: 3.14159  # pi
-  max_stride: 0.06
-  max_step_height: 0.08
+  max_stride: 0.3       # radians, joint-space stride amplitude
+  max_step_height: 0.4  # radians, joint-space step height
 
 training:
   seed: 0

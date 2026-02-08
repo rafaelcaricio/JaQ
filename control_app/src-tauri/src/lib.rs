@@ -1,8 +1,10 @@
 mod hardware;
 mod commands;
+mod kinematics;
 
 use hardware::servo_controller::ServoController;
 use commands::servo_commands::{ServoState, *};
+use commands::kinematics_commands::{calculate_fk, calculate_ik};
 use std::sync::{Arc, Mutex};
 use log::{info, error};
 
@@ -41,7 +43,15 @@ pub fn run() {
             set_servo_torque,
             scan_for_servos,
             move_servo_to_position,
-            run_servo_demo
+            disable_all_servos,
+            sync_set_positions,
+            set_goal_speed,
+            set_goal_time,
+            read_servo_telemetry,
+            read_all_positions,
+            run_servo_demo,
+            calculate_fk,
+            calculate_ik
         ])
         .run(tauri::generate_context!()) {
         Ok(_) => info!("✅ Application shut down successfully"),

@@ -84,8 +84,8 @@ def make_env_and_cpg(cfg):
     base_freq = cpg_cfg.get('base_freq', 2.0)
     coupling_k = cpg_cfg.get('coupling_strength', 5.0)
     max_freq = cpg_cfg.get('max_freq_offset_scale', np.pi)
-    max_stride = cpg_cfg.get('max_stride', 0.06)
-    max_height = cpg_cfg.get('max_step_height', 0.08)
+    max_stride = cpg_cfg.get('max_stride', 0.3)
+    max_height = cpg_cfg.get('max_step_height', 0.4)
     terrain = cfg.get('terrain', 'plain')
     terrain_size = cfg.get('terrain_size', 10)
     time_limit = cfg.get('episode', {}).get('time_limit', 20.0)
@@ -105,11 +105,10 @@ def make_env_and_cpg(cfg):
     env = sim.QuadrupedEnv(robot, arena, task)
 
     cpg = CPGModule(
-        dt=dt_policy, ik_fn=robot.__class__.inverse_kinematics,
-        stance_foot_positions=robot.STANCE_FOOT_POSITIONS,
+        dt=dt_policy, stance_config=np.array(robot.STANCE_CONFIG),
         base_freq=base_freq, coupling_strength=coupling_k,
         max_freq_offset=max_freq, max_stride=max_stride,
-        max_step_height=max_height, output_deltas=False
+        max_step_height=max_height,
     )
 
     return env, task, cpg

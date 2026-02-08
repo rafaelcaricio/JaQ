@@ -61,25 +61,38 @@ export const SERVO_CONFIG = {
   IDS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const,
 } as const;
 
-// Servo grouping for robot legs
-export const LEG_SERVOS = {
-  FRONT_LEFT: [1, 2, 3],
-  FRONT_RIGHT: [4, 5, 6], 
-  BACK_LEFT: [7, 8, 9],
-  BACK_RIGHT: [10, 11, 12],
+// Per-joint angle ranges (from C++ JaqUI.fl calibration)
+export type JointType = 'hip' | 'knee' | 'ankle';
+
+export const JOINT_RANGES: Record<JointType, { min: number; max: number }> = {
+  hip:   { min: -90,  max: 90 },
+  knee:  { min: -180, max: 90 },
+  ankle: { min: 0,    max: 163 },
 } as const;
 
-export const SERVO_LABELS = {
-  1: 'Front Left Hip',
-  2: 'Front Left Knee', 
-  3: 'Front Left Ankle',
-  4: 'Front Right Hip',
-  5: 'Front Right Knee',
-  6: 'Front Right Ankle',
-  7: 'Back Left Hip',
-  8: 'Back Left Knee',
-  9: 'Back Left Ankle',
-  10: 'Back Right Hip',
-  11: 'Back Right Knee',
-  12: 'Back Right Ankle',
+// Index within a leg's servo array [hip=0, knee=1, ankle=2]
+export const JOINT_ORDER: JointType[] = ['hip', 'knee', 'ankle'];
+
+// Servo grouping for robot legs (hardware IDs from C++ JQBot.cpp)
+// IDs are interleaved by joint type, not sequential per leg
+export const LEG_SERVOS = {
+  FRONT_LEFT:  [10, 6, 2],   // hip, knee, ankle
+  FRONT_RIGHT: [12, 8, 4],
+  BACK_LEFT:   [11, 7, 3],
+  BACK_RIGHT:  [9, 5, 1],
+} as const;
+
+export const SERVO_LABELS: Record<number, string> = {
+  1: 'Back Right Ankle',
+  2: 'Front Left Ankle',
+  3: 'Back Left Ankle',
+  4: 'Front Right Ankle',
+  5: 'Back Right Knee',
+  6: 'Front Left Knee',
+  7: 'Back Left Knee',
+  8: 'Front Right Knee',
+  9: 'Back Right Hip',
+  10: 'Front Left Hip',
+  11: 'Back Left Hip',
+  12: 'Front Right Hip',
 } as const;

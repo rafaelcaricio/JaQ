@@ -1,9 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { SERVO_CONFIG, SERVO_LABELS } from '../types/servo';
+import { SERVO_CONFIG, LEG_SERVOS, JOINT_RANGES, JOINT_ORDER } from '../types/servo';
 
 interface FullServoGridProps {
   connectionStatus: "disconnected" | "connecting" | "connected";
+}
+
+interface TelemetryData {
+  voltage: number | null;
+  temperature: number | null;
+  load: number | null;
 }
 
 interface ServoState {
@@ -12,6 +18,7 @@ interface ServoState {
   targetPosition: number;
   connected: boolean;
   isMoving: boolean;
+  telemetry: TelemetryData;
 }
 
 export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
@@ -23,7 +30,8 @@ export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
         position: null,
         targetPosition: 0,
         connected: false,
-        isMoving: false
+        isMoving: false,
+        telemetry: { voltage: null, temperature: null, load: null },
       };
     });
     return initial;
@@ -32,6 +40,8 @@ export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
   const [foundServos, setFoundServos] = useState<number[]>([]);
   const [isScanning, setIsScanning] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
+  const [pollingEnabled, setPollingEnabled] = useState(true);
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const addLog = (message: string) => {
     const timestamp = new Date().toLocaleTimeString();
@@ -73,33 +83,27 @@ export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
 
   const moveServo = async (servoId: number, targetDegrees: number) => {
     if (connectionStatus !== 'connected') return;
-    
+
     setServos(prev => ({
       ...prev,
       [servoId]: { ...prev[servoId], isMoving: true, targetPosition: targetDegrees }
     }));
-    
+
     try {
-      const result = await invoke<string>('move_servo_to_position', {
-        servoId,
-        targetDegrees
-      });
-      
-      addLog(result);
-      
-      const match = result.match(/to ([\d.-]+)°/);
-      const finalPosition = match ? parseFloat(match[1]) : targetDegrees;
-      
+      await invoke('set_servo_torque', { servoId, enable: true });
+      await invoke('set_servo_angle', { servoId, angleDegrees: targetDegrees });
+
       setServos(prev => ({
         ...prev,
-        [servoId]: { 
-          ...prev[servoId], 
-          position: Math.round(finalPosition),
+        [servoId]: {
+          ...prev[servoId],
+          position: targetDegrees,
           isMoving: false,
           connected: true
         }
       }));
-      
+
+      addLog(`Servo ${servoId} → ${targetDegrees}°`);
     } catch (error) {
       addLog(`Servo ${servoId} move failed: ${error}`);
       setServos(prev => ({
@@ -109,11 +113,61 @@ export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
     }
   };
 
+  const pollPositions = useCallback(async () => {
+    if (connectionStatus !== 'connected' || foundServos.length === 0) return;
+    try {
+      const results = await invoke<[number, number | null][]>('read_all_positions');
+      setServos(prev => {
+        const next = { ...prev };
+        for (const [id, posDeg] of results) {
+          if (next[id]?.connected && !next[id].isMoving && posDeg !== null) {
+            next[id] = { ...next[id], position: Math.round(posDeg) };
+          }
+        }
+        return next;
+      });
+    } catch (_) { /* polling is best-effort */ }
+  }, [connectionStatus, foundServos]);
+
+  const fetchTelemetry = useCallback(async () => {
+    if (connectionStatus !== 'connected') return;
+    for (const id of foundServos) {
+      try {
+        const t = await invoke<{
+          voltage: number | null;
+          temperature: number | null;
+          load: number | null;
+        }>('read_servo_telemetry', { servoId: id });
+        setServos(prev => ({
+          ...prev,
+          [id]: { ...prev[id], telemetry: { voltage: t.voltage, temperature: t.temperature, load: t.load } },
+        }));
+      } catch (_) { /* best-effort */ }
+    }
+  }, [connectionStatus, foundServos]);
+
   useEffect(() => {
     if (connectionStatus === 'connected') {
       scanServos();
     }
   }, [connectionStatus]);
+
+  useEffect(() => {
+    if (pollingRef.current) clearInterval(pollingRef.current);
+
+    if (connectionStatus === 'connected' && pollingEnabled && foundServos.length > 0) {
+      pollPositions();
+      fetchTelemetry();
+      pollingRef.current = setInterval(() => {
+        pollPositions();
+        fetchTelemetry();
+      }, 2000);
+    }
+
+    return () => {
+      if (pollingRef.current) clearInterval(pollingRef.current);
+    };
+  }, [connectionStatus, pollingEnabled, foundServos, pollPositions, fetchTelemetry]);
 
   const isConnected = connectionStatus === 'connected';
 
@@ -150,13 +204,24 @@ export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
       <div className="servo-card p-4">
         <div className="flex justify-between items-center mb-3">
           <h3 className="text-base font-medium text-gray-900">Servo Scanner</h3>
-          <button
-            onClick={scanServos}
-            disabled={!isConnected || isScanning}
-            className="btn-primary text-sm"
-          >
-            {isScanning ? 'Scanning...' : '🔍 Scan Servos (1-12)'}
-          </button>
+          <div className="flex items-center gap-3">
+            <label className="flex items-center gap-1 text-xs text-gray-600">
+              <input
+                type="checkbox"
+                checked={pollingEnabled}
+                onChange={(e) => setPollingEnabled(e.target.checked)}
+                className="rounded"
+              />
+              Live
+            </label>
+            <button
+              onClick={scanServos}
+              disabled={!isConnected || isScanning}
+              className="btn-primary text-sm"
+            >
+              {isScanning ? 'Scanning...' : 'Scan Servos (1-12)'}
+            </button>
+          </div>
         </div>
         
         {foundServos.length > 0 ? (
@@ -174,95 +239,118 @@ export function FullServoGrid({ connectionStatus }: FullServoGridProps) {
         )}
       </div>
 
-      {/* Servo Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {SERVO_CONFIG.IDS.map((servoId) => {
-          const servo = servos[servoId];
-          const servoLabel = SERVO_LABELS[servoId as keyof typeof SERVO_LABELS] || `Servo ${servoId}`;
-          
+      {/* Servo Grid - organized by leg */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {(Object.entries(LEG_SERVOS) as [string, readonly number[]][]).map(([legName, servoIds]) => {
+          const legLabel = legName.replace(/_/g, ' ');
+          const jointLabels = ['Hip', 'Knee', 'Ankle'];
+
           return (
-            <div key={servoId} className="servo-card p-4">
-              {/* Header */}
-              <div className="flex justify-between items-center mb-3">
-                <div>
-                  <h4 className="font-medium text-gray-900 text-sm">{servoLabel}</h4>
-                  <p className="text-xs text-gray-500">ID: {servoId}</p>
-                </div>
-                <div className="flex items-center">
-                  <span className={`w-2 h-2 rounded-full mr-1 ${
-                    servo.connected ? 'bg-green-500' : 'bg-red-500'
-                  }`}></span>
-                  <span className="text-xs text-gray-600">
-                    {servo.connected ? 'Connected' : 'Not Found'}
-                  </span>
-                </div>
-              </div>
+            <div key={legName} className="servo-card p-4">
+              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3 border-b pb-2">
+                {legLabel}
+              </h3>
+              <div className="space-y-4">
+                {servoIds.map((servoId, jointIdx) => {
+                  const servo = servos[servoId];
+                  const jointType = JOINT_ORDER[jointIdx];
+                  const range = JOINT_RANGES[jointType];
 
-              {/* Position Display */}
-              <div className="mb-3">
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-600">Target: {servo.targetPosition}°</span>
-                  <span className="text-blue-600">
-                    Current: {servo.position !== null ? `${servo.position}°` : '---'}
-                  </span>
-                </div>
-                
-                <input
-                  type="range"
-                  min="-140"
-                  max="140"
-                  value={servo.targetPosition}
-                  onChange={(e) => {
-                    const target = parseInt(e.target.value);
-                    setServos(prev => ({
-                      ...prev,
-                      [servoId]: { ...prev[servoId], targetPosition: target }
-                    }));
-                  }}
-                  onMouseUp={(e) => {
-                    const target = parseInt((e.target as HTMLInputElement).value);
-                    moveServo(servoId, target);
-                  }}
-                  disabled={!isConnected || !servo.connected || servo.isMoving}
-                  className="servo-slider"
-                />
-              </div>
+                  return (
+                    <div key={servoId} className="bg-gray-50 rounded-lg p-3">
+                      {/* Header */}
+                      <div className="flex justify-between items-center mb-2">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium text-gray-900 text-sm">{jointLabels[jointIdx]}</h4>
+                          <span className="text-xs text-gray-400">ID {servoId}</span>
+                        </div>
+                        <div className="flex items-center">
+                          <span className={`w-2 h-2 rounded-full mr-1 ${
+                            servo.connected ? 'bg-green-500' : 'bg-red-500'
+                          }`}></span>
+                          <span className="text-xs text-gray-600">
+                            {servo.connected ? 'Connected' : 'Not Found'}
+                          </span>
+                        </div>
+                      </div>
 
-              {/* Control Buttons */}
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => moveServo(servoId, -90)}
-                  disabled={!isConnected || !servo.connected || servo.isMoving}
-                  className="btn-secondary text-xs"
-                >
-                  -90°
-                </button>
-                <button
-                  onClick={() => moveServo(servoId, 0)}
-                  disabled={!isConnected || !servo.connected || servo.isMoving}
-                  className="btn-primary text-xs"
-                >
-                  0°
-                </button>
-                <button
-                  onClick={() => moveServo(servoId, 90)}
-                  disabled={!isConnected || !servo.connected || servo.isMoving}
-                  className="btn-secondary text-xs"
-                >
-                  90°
-                </button>
-              </div>
+                      {/* Position Display */}
+                      <div className="mb-2">
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-gray-600">Target: {servo.targetPosition}°</span>
+                          <span className="text-blue-600">
+                            Current: {servo.position !== null ? `${servo.position}°` : '---'}
+                          </span>
+                        </div>
 
-              {/* Status */}
-              {servo.isMoving && (
-                <div className="mt-2 text-xs text-blue-600 flex items-center">
-                  <svg className="animate-spin h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25"></circle>
-                    <path fill="currentColor" className="opacity-75" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Moving...
-                </div>
-              )}
+                        <input
+                          type="range"
+                          min={range.min}
+                          max={range.max}
+                          value={servo.targetPosition}
+                          onChange={(e) => {
+                            const target = parseInt(e.target.value);
+                            setServos(prev => ({
+                              ...prev,
+                              [servoId]: { ...prev[servoId], targetPosition: target }
+                            }));
+                          }}
+                          onMouseUp={(e) => {
+                            const target = parseInt((e.target as HTMLInputElement).value);
+                            moveServo(servoId, target);
+                          }}
+                          disabled={!isConnected || !servo.connected || servo.isMoving}
+                          className="servo-slider"
+                        />
+                      </div>
+
+                      {/* Control Buttons */}
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          onClick={() => moveServo(servoId, range.min)}
+                          disabled={!isConnected || !servo.connected || servo.isMoving}
+                          className="btn-secondary text-xs"
+                        >
+                          {range.min}°
+                        </button>
+                        <button
+                          onClick={() => moveServo(servoId, Math.max(0, range.min))}
+                          disabled={!isConnected || !servo.connected || servo.isMoving}
+                          className="btn-primary text-xs"
+                        >
+                          {Math.max(0, range.min)}°
+                        </button>
+                        <button
+                          onClick={() => moveServo(servoId, range.max)}
+                          disabled={!isConnected || !servo.connected || servo.isMoving}
+                          className="btn-secondary text-xs"
+                        >
+                          {range.max}°
+                        </button>
+                      </div>
+
+                      {/* Telemetry */}
+                      {servo.connected && servo.telemetry.voltage !== null && (
+                        <div className="mt-2 flex gap-3 text-xs text-gray-500">
+                          <span>{servo.telemetry.voltage?.toFixed(1)}V</span>
+                          <span>{servo.telemetry.temperature ?? '--'}°C</span>
+                          <span>Load: {servo.telemetry.load ?? '--'}</span>
+                        </div>
+                      )}
+
+                      {servo.isMoving && (
+                        <div className="mt-1 text-xs text-blue-600 flex items-center">
+                          <svg className="animate-spin h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25"></circle>
+                            <path fill="currentColor" className="opacity-75" d="m4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                          Moving...
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}

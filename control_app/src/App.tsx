@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
 import { FullServoGrid } from "./components/FullServoGrid";
+import { KinematicsControl } from "./components/KinematicsControl";
 import { ServoTabProps } from "./types/servo";
 
 type Tab = "connection" | "servos" | "kinematics" | "data" | "about";
@@ -25,7 +26,7 @@ function App() {
       case "servos":
         return <ServoTab connectionStatus={connectionStatus} />;
       case "kinematics":
-        return <KinematicsTab />;
+        return <KinematicsTab connectionStatus={connectionStatus} />;
       case "data":
         return <DataTab />;
       case "about":
@@ -53,9 +54,18 @@ function App() {
                  "○ Disconnected"}
               </div>
             </div>
-            <div className="text-sm text-gray-500">
-              JaQ Robot Control
-            </div>
+            <button
+              onClick={async () => {
+                if (connectionStatus !== "connected") return;
+                try {
+                  await invoke("disable_all_servos");
+                } catch (_) { /* best effort */ }
+              }}
+              disabled={connectionStatus !== "connected"}
+              className="btn-emergency"
+            >
+              STOP
+            </button>
           </div>
         </div>
       </header>
@@ -287,21 +297,8 @@ function ServoTab({ connectionStatus }: ServoTabProps) {
   return <FullServoGrid connectionStatus={connectionStatus} />;
 }
 
-function KinematicsTab() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-medium text-gray-900">Robot Kinematics</h2>
-        <p className="mt-1 text-sm text-gray-600">
-          High-level robot control, leg positioning, and coordinated movements.
-        </p>
-      </div>
-      
-      <div className="bg-white shadow rounded-lg p-6">
-        <p className="text-gray-600">Robot kinematics interface will be implemented in Stage 4.</p>
-      </div>
-    </div>
-  );
+function KinematicsTab({ connectionStatus }: { connectionStatus: "disconnected" | "connecting" | "connected" }) {
+  return <KinematicsControl connectionStatus={connectionStatus} />;
 }
 
 function DataTab() {

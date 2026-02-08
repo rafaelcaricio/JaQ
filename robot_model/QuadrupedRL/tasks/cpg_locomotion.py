@@ -116,8 +116,8 @@ class CPGLocomotionTask(NullTask):
         roll = self._robot.get_base_rpy()[0]
         rel_h = self._env.get_relative_robot_height()
         if (
-            rel_h < self._robot.STANCE_HEIGHT * 0.5 or
-            rel_h > self._robot.STANCE_HEIGHT * 1.5 or
+            rel_h < 0.04 or
+            rel_h > 0.35 or
             abs(roll) > np.pi / 3 or
             self._robot.get_torso_contact()
         ):

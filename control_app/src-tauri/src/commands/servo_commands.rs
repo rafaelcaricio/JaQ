@@ -1,4 +1,4 @@
-use crate::hardware::servo_controller::{ServoController, ServoStatus, ConnectionInfo};
+use crate::hardware::servo_controller::{ServoController, ServoStatus, ServoTelemetry, ConnectionInfo};
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use log::{info, warn, error, debug};
@@ -335,6 +335,89 @@ pub async fn move_servo_to_position(
     );
     info!("✅ {}", result);
     Ok(result)
+}
+
+#[tauri::command]
+pub async fn disable_all_servos(
+    servo_state: State<'_, ServoState>,
+) -> Result<(), String> {
+    info!("🛑 Emergency: disabling all servo torque");
+
+    let mut controller = servo_state.lock().map_err(|e| {
+        format!("Mutex error: {}", e)
+    })?;
+
+    if !controller.is_connected() {
+        return Err("Not connected to any port".to_string());
+    }
+
+    controller.disable_all_torque();
+    info!("✅ All servos disabled");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn sync_set_positions(
+    servo_ids: Vec<u8>,
+    angles_degrees: Vec<f64>,
+    servo_state: State<'_, ServoState>,
+) -> Result<(), String> {
+    info!("🎯 Sync write {} servos", servo_ids.len());
+    let angles_rad: Vec<f64> = angles_degrees.iter().map(|d| d.to_radians()).collect();
+
+    let mut controller = servo_state.lock().map_err(|e| format!("Mutex error: {}", e))?;
+    controller.sync_set_positions(&servo_ids, &angles_rad)
+        .map_err(|e| format!("Sync write failed: {}", e))
+}
+
+#[tauri::command]
+pub async fn set_goal_speed(
+    servo_id: u8,
+    speed: f64,
+    servo_state: State<'_, ServoState>,
+) -> Result<(), String> {
+    let mut controller = servo_state.lock().map_err(|e| format!("Mutex error: {}", e))?;
+    controller.set_goal_speed(servo_id, speed)
+        .map_err(|e| format!("Goal speed failed: {}", e))
+}
+
+#[tauri::command]
+pub async fn set_goal_time(
+    servo_id: u8,
+    time_ms: u16,
+    servo_state: State<'_, ServoState>,
+) -> Result<(), String> {
+    let mut controller = servo_state.lock().map_err(|e| format!("Mutex error: {}", e))?;
+    controller.set_goal_time(servo_id, time_ms)
+        .map_err(|e| format!("Goal time failed: {}", e))
+}
+
+#[tauri::command]
+pub async fn read_servo_telemetry(
+    servo_id: u8,
+    servo_state: State<'_, ServoState>,
+) -> Result<ServoTelemetry, String> {
+    let mut controller = servo_state.lock().map_err(|e| format!("Mutex error: {}", e))?;
+    controller.read_telemetry(servo_id)
+        .map_err(|e| format!("Telemetry read failed: {}", e))
+}
+
+#[tauri::command]
+pub async fn read_all_positions(
+    servo_state: State<'_, ServoState>,
+) -> Result<Vec<(u8, Option<f64>)>, String> {
+    let mut controller = servo_state.lock().map_err(|e| format!("Mutex error: {}", e))?;
+
+    if !controller.is_connected() {
+        return Err("Not connected".to_string());
+    }
+
+    let mut results = Vec::new();
+    for id in 1..=12u8 {
+        let pos = controller.read_servo_position(id).ok().map(|r| r.to_degrees());
+        results.push((id, pos));
+    }
+    Ok(results)
 }
 
 #[tauri::command]
