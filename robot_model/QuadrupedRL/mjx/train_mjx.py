@@ -41,6 +41,10 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--num-minibatches", type=int, default=4)
     parser.add_argument("--num-updates-per-batch", type=int, default=4)
+    parser.add_argument("--reward-scaling", type=float, default=1.0,
+                        help="Reward scaling factor (amplifies advantage signal)")
+    parser.add_argument("--max-grad-norm", type=float, default=None,
+                        help="Max gradient norm for clipping (None=disabled)")
     parser.add_argument("--normalize-observations", action="store_true")
     parser.add_argument("--num-evals", type=int, default=10)
     parser.add_argument("--checkpoint-dir", type=str, default="checkpoints_mjx")
@@ -82,6 +86,8 @@ def main():
     print(f"  Batch size:       {args.batch_size}")
     print(f"  Num minibatches:  {args.num_minibatches}")
     print(f"  Clipping epsilon: {args.clipping_epsilon}")
+    print(f"  Reward scaling:   {args.reward_scaling}")
+    print(f"  Max grad norm:    {args.max_grad_norm}")
     print(f"  LR schedule:      {args.lr_schedule}")
     print(f"  Normalize obs:    {args.normalize_observations}")
     print(f"  Log dir:          {log_path}")
@@ -121,18 +127,14 @@ def main():
             )
 
     if args.lr_schedule == "linear":
-        # Brax PPO passes learning_rate directly to optax.adam(), which accepts
-        # either a float or an optax schedule (step_count -> lr).
-        # transition_steps must count gradient updates, not env steps.
-        # Per rollout: num_envs * unroll_length env steps, num_minibatches * num_updates_per_batch SGD steps.
-        import optax
-        num_rollouts = args.num_timesteps // (args.num_envs * args.unroll_length)
-        num_gradient_steps = num_rollouts * args.num_minibatches * args.num_updates_per_batch
-        learning_rate = optax.linear_schedule(
-            init_value=args.learning_rate,
-            end_value=args.learning_rate * 0.01,
-            transition_steps=num_gradient_steps,
-        )
+        # NOTE: Current Brax PPO (2025+) does jnp.array(learning_rate) for logging,
+        # which crashes with optax schedule functions. The learning_rate_schedule param
+        # only supports NONE and ADAPTIVE_KL. Linear decay is not natively supported.
+        # Using constant LR instead (previous successful training effectively used
+        # constant LR due to a transition_steps bug, and achieved good results).
+        print(f"  WARNING: --lr-schedule linear not supported by current Brax version.")
+        print(f"           Using constant learning rate {args.learning_rate} instead.")
+        learning_rate = args.learning_rate
     else:
         learning_rate = args.learning_rate
 
@@ -151,6 +153,8 @@ def main():
         num_minibatches=args.num_minibatches,
         num_updates_per_batch=args.num_updates_per_batch,
         normalize_observations=args.normalize_observations,
+        reward_scaling=args.reward_scaling,
+        max_grad_norm=args.max_grad_norm,
         seed=args.seed,
         network_factory=network_factory,
         progress_fn=functools.partial(progress_fn, writer, time.time()),

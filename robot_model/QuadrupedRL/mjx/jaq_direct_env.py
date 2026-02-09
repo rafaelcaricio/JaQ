@@ -12,23 +12,22 @@ ACTOR_OBS_DIM = 48
 CRITIC_OBS_DIM = 95
 
 REWARD_WEIGHTS = {
-    # Velocity tracking
-    'tracking_lin_vel': 1.5,
-    'tracking_ang_vel': 0.8,
-    # Standing still (only active when cmd ≈ 0)
-    'stand_still': 2.0,
-    # Posture
-    'orientation': 1.0,
-    'base_height': -2.0,
-    # Gait quality
-    'foot_contact_pattern': 0.5,
-    'foot_air_time': 0.4,
-    'foot_slip': -0.5,
+    # --- Positive terms (NO dt multiplication, per Rudin et al.) ---
+    'tracking_lin_vel': 1.0,
+    'tracking_ang_vel': 0.5,
+    'cmd_vel_bonus': 0.5,
+    'stand_still': 0.2,
+    'foot_contact_pattern': 0.3,
+    'foot_air_time': 1.0,
     'foot_clearance': 0.3,
-    # Regularization
+    # --- Penalty terms (WITH dt multiplication) ---
+    'orientation': -5.0,       # penalty-only (Rudin convention)
+    'base_height': -2.0,
+    'feet_stuck_penalty': -2.0,
+    'foot_slip': -0.3,
     'lin_vel_z': -2.0,
-    'action_rate': -0.05,
-    'torque': -0.001,
+    'action_rate': -0.01,
+    'torque': -0.0001,
     'joint_vel': -0.01,
     'similar_to_default': -0.05,
 }
@@ -335,63 +334,79 @@ class JaqDirectEnv(PipelineEnv):
         joint_pos = pipeline_state.q[7:]
         foot_contacts = info['foot_contacts']
 
-        # --- Velocity tracking ---
+        # ====== POSITIVE REWARDS (NO dt multiplication, per Rudin et al.) ======
+
+        # --- Velocity tracking (sigma=0.25, Rudin convention) ---
         lin_vel_xy = velocimeter[:2]
         cmd_xy = cmd[:2]
         lin_vel_error = jnp.sum((lin_vel_xy - cmd_xy) ** 2)
-        sigma = jnp.where(is_zero_cmd, 0.25, 0.125)
-        details['tracking_lin_vel'] = jnp.exp(-lin_vel_error / sigma) * dt
+        details['tracking_lin_vel'] = jnp.exp(-lin_vel_error / 0.25)
 
         yaw_rate = gyro[2]
         ang_vel_error = (yaw_rate - cmd[2]) ** 2
-        details['tracking_ang_vel'] = jnp.exp(-ang_vel_error / 0.25) * dt
+        details['tracking_ang_vel'] = jnp.exp(-ang_vel_error / 0.25)
+
+        # --- Velocity-matching bonus (linear term, gradient at large errors) ---
+        cmd_speed = jnp.linalg.norm(cmd_xy)
+        cmd_dir = cmd_xy / jnp.maximum(cmd_speed, 1e-6)
+        vel_along_cmd = jnp.dot(lin_vel_xy, cmd_dir)
+        vel_match = jnp.clip(vel_along_cmd / jnp.maximum(cmd_speed, 1e-6), -0.5, 1.0)
+        details['cmd_vel_bonus'] = jnp.where(is_zero_cmd, 0.0, vel_match)
 
         # --- Standing still (only active when cmd ≈ 0) ---
         body_velocity = jnp.sqrt(jnp.sum(velocimeter[:2] ** 2) + gyro[2] ** 2)
         joint_pose_error = jnp.sum((joint_pos - self._default_joint_angles) ** 2)
         stand_reward = jnp.exp(-body_velocity / 0.1) * jnp.exp(-joint_pose_error / 0.5)
-        details['stand_still'] = jnp.where(is_zero_cmd, stand_reward, 0.0) * dt
-
-        # --- Orientation ---
-        rpy = _quat_to_rpy(pipeline_state.q[3:7])
-        roll, pitch = rpy[0], rpy[1]
-        roll_rate, pitch_rate = gyro[0], gyro[1]
-
-        roll_pen = jnp.minimum((roll / (jnp.pi / 12.0)) ** 2, 1.0)
-        pitch_pen = jnp.minimum((pitch / (jnp.pi / 24.0)) ** 2, 1.0)
-        posture = 1.0 - (roll_pen + pitch_pen) / 2.0
-
-        roll_rate_pen = jnp.minimum((roll_rate / 1.0) ** 2, 1.0)
-        pitch_rate_pen = jnp.minimum((pitch_rate / 0.5) ** 2, 1.0)
-        rate = 1.0 - (roll_rate_pen + pitch_rate_pen) / 2.0
-
-        details['orientation'] = (0.5 * posture + 0.5 * rate) * dt
-
-        # --- Base height ---
-        height = pipeline_state.q[2]
-        details['base_height'] = (height - self._target_height) ** 2 * dt
+        details['stand_still'] = jnp.where(is_zero_cmd, stand_reward, 0.0)
 
         # --- Foot contact pattern ---
         n_contacts = jnp.sum(foot_contacts)
-        # Standing: all 4 feet grounded; moving: trot pattern (2-3 feet)
         stand_contact = jnp.exp(-((n_contacts - 4.0) ** 2) / 0.5)
         move_contact = jnp.exp(-((n_contacts - 2.5) ** 2) / 1.0)
-        # Diagonal pair bonus during movement (RB*FL or LB*RF)
         diag_bonus = jnp.maximum(
             foot_contacts[0] * foot_contacts[3],  # RB * FL
             foot_contacts[1] * foot_contacts[2],  # LB * RF
         ) * 0.3
         contact_reward = jnp.where(is_zero_cmd, stand_contact, move_contact + diag_bonus)
-        details['foot_contact_pattern'] = contact_reward * dt
+        details['foot_contact_pattern'] = contact_reward
 
-        # --- Foot air time (all 4 feet must participate) ---
-        # Use info_prev: info['foot_air_time'] is already reset to 0 for landing feet
+        # --- Foot air time (continuous swing bonus + landing reward) ---
+        air_time = info['foot_air_time']
+        swing_mask = (1.0 - foot_contacts)
+        continuous_swing = jnp.sum(jnp.minimum(air_time, 0.3) * swing_mask) / 4.0
         just_landed = foot_contacts * (info_prev['foot_air_time'] > 0.04).astype(jnp.float32)
-        stepping_reward = jnp.sum(just_landed) / 4.0
-        feet_stuck = (info_prev['foot_ground_time'] > 0.5).astype(jnp.float32)
-        stuck_fraction = jnp.sum(feet_stuck) / 4.0
-        air_time_reward = 0.6 * stepping_reward + 0.4 * (1.0 - stuck_fraction)
-        details['foot_air_time'] = jnp.where(is_zero_cmd, 0.0, air_time_reward) * dt
+        landing_bonus = jnp.sum(just_landed) / 4.0
+        air_time_reward = 0.5 * continuous_swing + 0.5 * landing_bonus
+        details['foot_air_time'] = jnp.where(is_zero_cmd, 0.0, air_time_reward)
+
+        # --- Foot clearance (reward swing feet above target height) ---
+        foot_positions = jnp.stack([
+            pipeline_state.sensordata[idx]
+            for idx in self._sensor_foot_pos_indices
+        ])
+        foot_z = foot_positions[:, 2]
+        swing_mask_z = (1.0 - foot_contacts)
+        clearance = jnp.sum(jnp.maximum(foot_z - 0.02, 0.0) * swing_mask_z)
+        details['foot_clearance'] = clearance
+
+        # ====== PENALTY TERMS (WITH dt multiplication) ======
+
+        # --- Orientation (penalty-only, Rudin convention: gravity projection) ---
+        quat = pipeline_state.q[3:7]
+        rot = _quat_to_rot(quat)
+        projected_gravity = rot.T @ jnp.array([0.0, 0.0, -1.0])
+        # Penalize deviation from upright: sum of squared xy gravity components
+        details['orientation'] = (projected_gravity[0] ** 2 + projected_gravity[1] ** 2) * dt
+
+        # --- Base height ---
+        height = pipeline_state.q[2]
+        details['base_height'] = (height - self._target_height) ** 2 * dt
+
+        # --- Feet stuck penalty (forces stepping when cmd != 0) ---
+        max_stance = 0.25
+        overstay = jnp.maximum(info['foot_ground_time'] - max_stance, 0.0)
+        stuck_penalty = jnp.sum(overstay) / 4.0
+        details['feet_stuck_penalty'] = jnp.where(is_zero_cmd, 0.0, stuck_penalty) * dt
 
         # --- Foot slip ---
         foot_vels = jnp.stack([
@@ -402,17 +417,7 @@ class JaqDirectEnv(PipelineEnv):
         slip_penalty = foot_contacts * jnp.minimum(slip_speed / 0.3, 1.0)
         details['foot_slip'] = jnp.sum(slip_penalty) / 4.0 * dt
 
-        # --- Foot clearance (reward swing feet above target height) ---
-        foot_positions = jnp.stack([
-            pipeline_state.sensordata[idx]
-            for idx in self._sensor_foot_pos_indices
-        ])
-        foot_z = foot_positions[:, 2]
-        swing_mask = (1.0 - foot_contacts)
-        clearance = jnp.sum(jnp.maximum(foot_z - 0.02, 0.0) * swing_mask)
-        details['foot_clearance'] = clearance * dt
-
-        # --- Regularization ---
+        # --- Regularization (all × dt) ---
         z_vel = pipeline_state.qd[2]
         details['lin_vel_z'] = z_vel ** 2 * dt
 
