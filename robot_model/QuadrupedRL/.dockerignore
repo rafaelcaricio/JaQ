@@ -1,0 +1,12 @@
+checkpoints_mjx/
+runs_mjx/
+.venv/
+__pycache__/
+*.pyc
+.git/
+runpod/Dockerfile
+runpod/README.md
+runpod/.dockerignore
+docs/
+example/
+*.egg-info/
