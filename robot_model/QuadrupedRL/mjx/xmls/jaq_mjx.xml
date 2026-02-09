@@ -7,7 +7,7 @@
   <default>
     <default class="robot_model">
       <joint frictionloss="0.1" armature="0.005" damping="0.5"/>
-      <position kp="200" dampratio="1"/>
+      <position kp="50" dampratio="1"/>
       <geom friction="1.0 0.005 0.001" solref="0.02 1" solimp="0.9 0.95 0.001"/>
     </default>
   </default>
@@ -20,17 +20,17 @@
       <geom name="torso_collision" type="box" size="0.09 0.045 0.02" pos="0 0 0.21" contype="4" conaffinity="1"/>
 
       <body name="hip" pos="-0.0959593 -0.0204981 0.211818" quat="0.707107 6.30449e-17 0.707107 -3.13752e-16">
-        <joint axis="0 0 1" name="rb_hip" type="hinge"/>
+        <joint axis="0 0 1" name="rb_hip" type="hinge" range="-1.0 1.0"/>
         <inertial pos="-0.00125344 -0.0147205 -0.0140306" mass="0.0618513" fullinertia="2.06426e-05 9.86654e-06 1.96171e-05 -9.25048e-07 1.0533e-09 1.46487e-08"/>
         <geom type="capsule" size="0.02 0.02" pos="-0.001 -0.015 -0.014" contype="2" conaffinity="1"/>
 
         <body name="thigh_right" pos="-0.0040774 -0.0479269 -0.0158318" quat="0.520806 -0.47829 0.520806 0.47829">
-          <joint axis="0 0 1" name="rb_thigh" type="hinge"/>
+          <joint axis="0 0 1" name="rb_thigh" type="hinge" range="-1.5 1.5"/>
           <inertial pos="0.0388641 -0.03844 -0.0136558" mass="0.138576" fullinertia="0.000169643 0.000148775 0.000293425 0.00013489 1.68474e-06 -1.8014e-06"/>
           <geom type="capsule" size="0.015 0.04" pos="0.039 -0.038 -0.014" contype="2" conaffinity="1"/>
 
           <body name="calf" pos="0.0754178 -0.0822333 -3.60822e-16" quat="0.526932 -2.62025e-17 1.97758e-16 -0.849908">
-            <joint axis="0 0 1" name="rb_calf" type="hinge"/>
+            <joint axis="0 0 1" name="rb_calf" type="hinge" range="-2.5 0.0"/>
             <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
             <geom type="capsule" size="0.012 0.05" pos="0.059 0.01 -0.017" contype="2" conaffinity="1"/>
             <geom name="rb_foot" type="sphere" size="0.015" pos="0.106 0.012 -0.017" contype="2" conaffinity="1"/>
@@ -40,17 +40,17 @@
       </body>
 
       <body name="hip_2" pos="-0.0959593 0.0235016 0.211818" quat="0.707107 6.30449e-17 0.707107 -3.13752e-16">
-        <joint axis="0 0 1" name="lb_hip" type="hinge"/>
+        <joint axis="0 0 1" name="lb_hip" type="hinge" range="-1.0 1.0"/>
         <inertial pos="0.000604215 0.0147614 -0.0140306" mass="0.0618513" fullinertia="2.07031e-05 9.80606e-06 1.96171e-05 -4.47552e-07 -4.07427e-10 -1.46809e-08"/>
         <geom type="capsule" size="0.02 0.02" pos="0.001 0.015 -0.014" contype="2" conaffinity="1"/>
 
         <body name="thigh_left" pos="0.00196366 0.0480599 -0.0158318" quat="0.48964 0.51015 0.48964 -0.51015">
-          <joint axis="0 0 1" name="lb_thigh" type="hinge"/>
+          <joint axis="0 0 1" name="lb_thigh" type="hinge" range="-1.5 1.5"/>
           <inertial pos="0.0404876 0.0366175 -0.0125993" mass="0.138576" fullinertia="0.000157841 0.000160639 0.00029304 -0.000135086 -1.17115e-07 -7.07587e-08"/>
           <geom type="capsule" size="0.015 0.04" pos="0.04 0.037 -0.013" contype="2" conaffinity="1"/>
 
           <body name="calf_2" pos="0.0788859 0.0787522 -0.0277" quat="2.76171e-17 0.512567 0.858647 -2.84479e-16">
-            <joint axis="0 0 1" name="lb_calf" type="hinge"/>
+            <joint axis="0 0 1" name="lb_calf" type="hinge" range="-2.5 0.0"/>
             <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
             <geom type="capsule" size="0.012 0.05" pos="0.059 0.01 -0.017" contype="2" conaffinity="1"/>
             <geom name="lb_foot" type="sphere" size="0.015" pos="0.106 0.012 -0.017" contype="2" conaffinity="1"/>
@@ -60,17 +60,17 @@
       </body>
 
       <body name="hip_3" pos="0.0700407 -0.0204975 0.211816" quat="9.81308e-17 -0.707107 -1.11022e-16 0.707107">
-        <joint axis="0 0 1" name="rf_hip" type="hinge"/>
+        <joint axis="0 0 1" name="rf_hip" type="hinge" range="-1.0 1.0"/>
         <inertial pos="-0.000890738 0.0147468 -0.0151694" mass="0.0618513" fullinertia="2.06816e-05 9.82755e-06 1.96171e-05 6.58773e-07 -6.92425e-10 1.46702e-08"/>
         <geom type="capsule" size="0.02 0.02" pos="-0.001 0.015 -0.015" contype="2" conaffinity="1"/>
 
         <body name="thigh_right_2" pos="-0.00289652 0.0480127 -0.0133682" quat="0.484663 0.51488 -0.484663 0.51488">
-          <joint axis="0 0 1" name="fr_thigh" type="hinge"/>
+          <joint axis="0 0 1" name="fr_thigh" type="hinge" range="-1.5 1.5"/>
           <inertial pos="0.0298701 -0.0457802 -0.0136558" mass="0.138576" fullinertia="0.000224398 9.40203e-05 0.000293425 0.000118552 1.26634e-06 -2.11655e-06"/>
           <geom type="capsule" size="0.015 0.04" pos="0.03 -0.046 -0.014" contype="2" conaffinity="1"/>
 
           <body name="calf_3" pos="0.0563514 -0.0963051 1.80411e-16" quat="0.364164 -1.34804e-16 1.11022e-16 -0.931335">
-            <joint axis="0 0 1" name="fr_calf" type="hinge"/>
+            <joint axis="0 0 1" name="fr_calf" type="hinge" range="-2.5 0.0"/>
             <inertial pos="0.0589303 0.00988988 -0.0170022" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
             <geom type="capsule" size="0.012 0.05" pos="0.059 0.01 -0.017" contype="2" conaffinity="1"/>
             <geom name="rf_foot" type="sphere" size="0.015" pos="0.106 0.012 -0.017" contype="2" conaffinity="1"/>
@@ -80,17 +80,17 @@
       </body>
 
       <body name="hip_4" pos="0.0700407 0.0235132 0.211812" quat="9.81308e-17 -0.707107 -1.11022e-16 0.707107">
-        <joint axis="0 0 1" name="fl_hip" type="hinge"/>
+        <joint axis="0 0 1" name="fl_hip" type="hinge" range="-1.0 1.0"/>
         <inertial pos="0.000500938 -0.0147652 -0.0151694" mass="0.0618513" fullinertia="2.07088e-05 9.80033e-06 1.96171e-05 3.7128e-07 3.04719e-10 -1.46834e-08"/>
         <geom type="capsule" size="0.02 0.02" pos="0.001 -0.015 -0.015" contype="2" conaffinity="1"/>
 
         <body name="thigh_left_2" pos="0.00162741 -0.0480725 -0.0133682" quat="0.508434 0.491421 0.508434 -0.491421">
-          <joint axis="0 0 1" name="fl_thigh" type="hinge"/>
+          <joint axis="0 0 1" name="fl_thigh" type="hinge" range="-1.5 1.5"/>
           <inertial pos="-0.0291692 0.0461438 0.0125993" mass="0.138576" fullinertia="0.00022792 9.05604e-05 0.00029304 0.000116333 -9.38157e-08 9.96055e-08"/>
           <geom type="capsule" size="0.015 0.04" pos="-0.029 0.046 0.013" contype="2" conaffinity="1"/>
 
           <body name="calf_4" pos="-0.0548444 0.0970411 -0.004" quat="0.925012 6.2784e-16 -5.55112e-16 0.379939">
-            <joint axis="0 0 1" name="fl_calf" type="hinge"/>
+            <joint axis="0 0 1" name="fl_calf" type="hinge" range="-2.5 0.0"/>
             <inertial pos="0.058911 0.00988176 0.0184978" mass="0.0380918" fullinertia="1.09808e-05 7.28099e-05 6.6797e-05 -8.31776e-06 1.27536e-09 -1.07044e-10"/>
             <geom type="capsule" size="0.012 0.05" pos="0.059 0.01 0.0185" contype="2" conaffinity="1"/>
             <geom name="fl_foot" type="sphere" size="0.015" pos="0.106 0.012 0.0185" contype="2" conaffinity="1"/>
@@ -101,18 +101,18 @@
     </body>
   </worldbody>
   <actuator>
-    <position class="robot_model" name="rb_hip" joint="rb_hip"/>
-    <position class="robot_model" name="rb_thigh" joint="rb_thigh"/>
-    <position class="robot_model" name="rb_calf" joint="rb_calf"/>
-    <position class="robot_model" name="lb_hip" joint="lb_hip"/>
-    <position class="robot_model" name="lb_thigh" joint="lb_thigh"/>
-    <position class="robot_model" name="lb_calf" joint="lb_calf"/>
-    <position class="robot_model" name="rf_hip" joint="rf_hip"/>
-    <position class="robot_model" name="fr_thigh" joint="fr_thigh"/>
-    <position class="robot_model" name="fr_calf" joint="fr_calf"/>
-    <position class="robot_model" name="fl_hip" joint="fl_hip"/>
-    <position class="robot_model" name="fl_thigh" joint="fl_thigh"/>
-    <position class="robot_model" name="fl_calf" joint="fl_calf"/>
+    <position class="robot_model" name="rb_hip" joint="rb_hip" ctrlrange="-1.0 1.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="rb_thigh" joint="rb_thigh" ctrlrange="-1.5 1.5" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="rb_calf" joint="rb_calf" ctrlrange="-2.5 0.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="lb_hip" joint="lb_hip" ctrlrange="-1.0 1.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="lb_thigh" joint="lb_thigh" ctrlrange="-1.5 1.5" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="lb_calf" joint="lb_calf" ctrlrange="-2.5 0.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="rf_hip" joint="rf_hip" ctrlrange="-1.0 1.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="fr_thigh" joint="fr_thigh" ctrlrange="-1.5 1.5" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="fr_calf" joint="fr_calf" ctrlrange="-2.5 0.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="fl_hip" joint="fl_hip" ctrlrange="-1.0 1.0" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="fl_thigh" joint="fl_thigh" ctrlrange="-1.5 1.5" forcerange="-1.9 1.9"/>
+    <position class="robot_model" name="fl_calf" joint="fl_calf" ctrlrange="-2.5 0.0" forcerange="-1.9 1.9"/>
   </actuator>
   <keyframe>
     <key name="home" qpos="0 0 0.25 1 0 0 0 0 0.15 -0.3 0 0.15 -0.3 0 0.15 -0.3 0 0.15 -0.3"/>

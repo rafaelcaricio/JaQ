@@ -94,19 +94,22 @@ cd ..
 ```bash
 cd robot_model/QuadrupedRL
 # Install MJX dependencies
-pip install mujoco-mjx jax jaxlib brax ml-collections tensorboardX
+pip install mujoco-mjx jax jaxlib brax ml-collections tensorboardX pygame
 
-# Smoke test on macOS CPU (4 envs, 100K steps)
-PYTHONPATH=./ python mjx/train_mjx.py --num-envs 4 --num-timesteps 100000
+# CPG env: smoke test on macOS CPU (4 envs, 100K steps)
+PYTHONPATH=./ python mjx/train_mjx.py --env cpg --num-envs 4 --num-timesteps 100000
 
-# Full training on GPU (2048 envs, 100M steps)
-PYTHONPATH=./ python mjx/train_mjx.py --num-envs 2048 --num-timesteps 100000000 --run-name jaq_v1
+# Direct env: GPU training (512 envs, 100M steps, linear LR decay)
+PYTHONPATH=./ python mjx/train_mjx.py --env direct --num-envs 512 --num-timesteps 100000000 --lr-schedule linear --run-name jaq_direct_v3
 
 # Evaluate (headless)
-PYTHONPATH=./ python mjx/evaluate_mjx.py --checkpoint checkpoints_mjx/jaq_v1/final_model
+PYTHONPATH=./ python mjx/evaluate_mjx.py --env direct --checkpoint checkpoints_mjx/jaq_direct_v1/final_model
 
 # Evaluate (viewer, requires mjpython on macOS)
-PYTHONPATH=./ ../../.venv/bin/mjpython mjx/evaluate_mjx.py --checkpoint checkpoints_mjx/jaq_v1/final_model --viewer
+PYTHONPATH=./ ../../.venv/bin/mjpython mjx/evaluate_mjx.py --env direct --checkpoint checkpoints_mjx/jaq_direct_v1/final_model --viewer
+
+# Evaluate with PS5 DualSense controller
+PYTHONPATH=./ python mjx/evaluate_teleop.py --env direct --checkpoint checkpoints_mjx/jaq_direct_v1/final_model
 ```
 
 **Legacy Tianshou** — uses qdpgym framework with PyBullet and MuJoCo backends. Training and visualization scripts in `example/`.
@@ -194,41 +197,75 @@ Pipeline: RL Policy → CPG Module → qdpgym Environment
 GPU-accelerated version of the CPG locomotion pipeline using MuJoCo MJX + JAX + Brax PPO.
 
 **Key files**:
-- `xmls/jaq_mjx.xml` — MJX-optimized robot model with primitive collision geoms (boxes/capsules replacing mesh geoms)
+- `xmls/jaq_mjx.xml` — MJX-optimized robot model with primitive collision geoms, joint limits, and actuator force limits
 - `xmls/scene_mjx.xml` — Scene with floor, IMU sensors, and foot position/velocity sensors
 - `cpg_jax.py` — Pure JAX CPG module (oscillator + trajectory), JIT-compatible port of `cpg/oscillator.py` + `cpg/trajectory.py`
-- `jaq_env.py` — `JaqCPGEnv(PipelineEnv)`: Brax environment with asymmetric actor-critic obs (60-dim actor, 107-dim critic), 6-term reward, CPG integration
-- `train_mjx.py` — Training entry point using Brax PPO with `policy_obs_key='state'` and `value_obs_key='privileged_state'`
-- `evaluate_mjx.py` — Headless stats + MuJoCo viewer evaluation
+- `jaq_env.py` — `JaqCPGEnv(PipelineEnv)`: Brax environment with asymmetric actor-critic obs (60-dim actor, 107-dim critic), 9-term reward, CPG integration
+- `jaq_direct_env.py` — `JaqDirectEnv(PipelineEnv)`: Direct joint control (no CPG), asymmetric actor-critic (48-dim actor, 95-dim critic), 13-term reward, domain randomization
+- `train_mjx.py` — Training entry point using Brax PPO, supports `--env cpg` (default) and `--env direct`
+- `evaluate_mjx.py` — Headless stats + MuJoCo viewer evaluation, uses shared `policy_utils.make_policy`
+- `evaluate_teleop.py` — PS5 DualSense controller evaluation via pygame, uses shared `policy_utils.make_policy`
+- `policy_utils.py` — Shared `make_policy` function for both eval scripts (avoids duplication)
 
 **MJX model differences from robot.xml**:
 - All mesh geoms replaced with primitive collision geoms (boxes, capsules, spheres)
 - Collision filtering: torso=contype 4, legs=contype 2, floor conaffinity=7 (prevents internal body collisions)
 - Newton solver required by MJX: `solver="Newton" iterations="4" ls_iterations="8"`
+- PD gains: kp=50 (lower than robot.xml kp=200 to match real servo response)
+- **Joint limits enforced**: hip ±1.0 rad, thigh ±1.5 rad, calf -2.5 to 0.0 rad (matches SCS225-C006 physical range)
+- **Actuator force limits**: forcerange=±1.9 Nm on all 12 actuators (matches SCS225-C006 stall torque of 1.863 Nm at 7.4V)
+- **Actuator ctrlrange** matches joint ranges (prevents commanding unreachable positions)
 - Stance config: thigh=0.15, calf=-0.3 (upright posture, torso ~17cm above floor)
-- Robot stands from keyframe at q[2]≈-0.038, healthy z-range (-0.2, 0.35)
+- Robot stands from keyframe at q[2]=0.25, target height=0.25
 - Foot sphere geoms kept identical to original
 
 **Brax PPO integration**:
-- Dict observations: `{'state': actor_obs_60, 'privileged_state': critic_obs_107}`
+- Both CPG and Direct envs use asymmetric actor-critic with dict observations: `{'state': actor_obs, 'privileged_state': critic_obs}`
 - Brax natively supports `policy_obs_key`/`value_obs_key` for asymmetric actor-critic
-- Network: (256, 256) Tanh for both policy and value, matching the PyTorch pipeline
+- CPG env network: (256, 256) Tanh for both policy and value
+- Direct env network: (512, 256, 128) ELU for both policy and value
+- Default hyperparameters: γ=0.99, clip ε=0.2, entropy=0.01, lr=3e-4
+- Supports `--lr-schedule linear` for cosine LR decay via `optax.linear_schedule`
+
+**Direct joint control env** (`jaq_direct_env.py`):
+- Action: 12 joint angle residuals × 0.25 + default standing pose (STANCE_CONFIG)
+- **Asymmetric actor-critic observations**:
+  - Actor (48 dims, sim-to-real safe): gyro(3)×0.25 + gravity(3) + commands(3) + velocimeter(3) + joint_pos(12) + joint_vel(12) + last_action(12)
+  - Critic (95 dims, privileged sim-only): actor(48) + foot_contacts(4) + foot_forces(12) + height(1) + foot_positions(12) + base_linvel(3) + rpy(2) + torso_contact(1) + torques(12)
+- **13-term reward** (all × dt): tracking_lin_vel(+1.5, exp), tracking_ang_vel(+0.8, exp), stand_still(+2.0), orientation(+1.0), foot_contact_pattern(+0.5), foot_air_time(+0.4), foot_clearance(+0.3), lin_vel_z(-2.0), base_height(-2.0), action_rate(-0.05), torque(-0.001), joint_vel(-0.01), foot_slip(-0.5), similar_to_default(-0.05)
+- Termination: roll/pitch > 30deg OR torso floor contact
+- Commands: vx[-0.3,0.5], vy[-0.2,0.2], yaw[-0.5,0.5], resample every 4s, 10% zero-velocity
+- **Domain randomization** (for sim-to-real transfer):
+  - Observation noise: gyro σ=0.05, joint_pos σ=0.01, joint_vel σ=0.1
+  - Action delay: 0-2 step ring buffer (simulates servo communication latency)
+  - External perturbations: random 0-3N forces every ~100 steps, lasting 5-15 steps
+  - Initial state noise: ±0.05 rad joint pos, ±0.1 rad/s joint vel
+- Target height derived from keyframe q[2] = 0.25
 
 **Critical MJX/JAX quirks** (hard-won lessons):
 - **framequat sensor rotated 90deg**: The `body_quat` framequat sensor reports a 90-degree rotated quaternion due to CAD export body frame orientation. Always use `pipeline_state.q[3:7]` (freejoint quat) for roll/pitch/yaw — NOT the framequat sensor.
 - **MJX contact buffer pre-allocated**: MJX allocates a fixed-size contact buffer with ALL potential contact pairs. Entries with `contact.dist > 0` are separated (no actual contact). Always filter by `contact.dist < 0` before checking foot/torso contacts.
 - **CPU JAX JIT compilation**: First call to Brax PPO train compiles the entire XLA graph. With `normalize_observations=True`, compilation can take 10+ minutes on CPU. Without normalization, ~60s. Use `PYTHONUNBUFFERED=1` for background training runs.
 - **CPU training performance**: ~813 SPS with 4 envs on M1 Pro (19x faster than PyTorch CPU pipeline). 1M steps completes in ~28 minutes.
+- **CRITICAL: Brax eval preprocessing must match training.** When `normalize_observations=False` (default), Brax uses `lambda x, y: x` as `preprocess_observations_fn`. Using `running_statistics.normalize` in eval creates a different network structure, silently loading params into wrong weights — the policy appears to fail completely (robot falls in ~20 steps). The eval scripts accept `--normalize-observations` to match training. Always omit this flag unless training used it too.
+- **LR schedule must use `optax.linear_schedule`**: Brax PPO passes `learning_rate` directly to `optax.adam()`. Do NOT use a lambda — optax expects an `optax.Schedule` object (callable with `.init`/`.update` protocol), not a bare function. Use `optax.linear_schedule(init_value, end_value, transition_steps)`.
+- **Domain randomization RNG splits**: Observation noise must use a dedicated RNG key (`rng_obs`) split separately from the step RNG to avoid correlation with perturbation/command RNG. Both `reset()` and `step()` split dedicated keys.
 
-**Training results** (1M steps, CPU, 4 envs):
+**Training results (CPG env)** (1M steps, CPU, 4 envs):
 - Reward: 3.9 → 13.8 (robot learns to balance upright for full episodes)
 - Episode length: 167 → 496 out of 500 max steps
 - Robot stands stably but doesn't yet locomote (needs 10-100M+ steps on GPU for velocity reward to dominate)
+
+**Training results (Direct env, pre-v3)** (100M steps, RTX 4060, 512 envs):
+- 25,600 SPS on GPU, ~68 minutes total training time
+- Reward: -0.8 → +4.9, episode length: 25 → 954/1000
+- Eval: reward 6.27 +/- 0.16, 1000/1000 steps (100% survival, robot locomotes)
+- **Note**: Pre-v3 checkpoints are incompatible with the current env (obs dims changed from 45 to 48/95, reward structure changed). Retrain required.
 
 ## Current Status
 
 - **Control App**: Stage 3 complete — full 12-servo control with React UI
 - **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
-- **Reinforcement Learning**: CPG + PPO pipeline complete with two backends: (1) CleanRL PyTorch + qdpgym (CPU, ~200 SPS), (2) MJX + Brax PPO (GPU-accelerated, JAX, ~813 SPS on CPU). 1M-step CPU training verified — robot balances for full episodes.
+- **Reinforcement Learning**: Two MJX environments with Brax PPO: (1) CPG (asymmetric 60/107, 9-term reward), (2) Direct joint control (asymmetric 48/95, 13-term reward, domain randomization for sim-to-real). Direct env previously achieved stable locomotion at 100M steps (6.27 reward, 100% survival) — needs retraining with new obs/reward structure. PS5 DualSense teleop evaluation via pygame. MJCF model hardened with physical servo limits (joint ranges, force limits matching SCS225-C006 specs). Also legacy CleanRL PyTorch + qdpgym CPU pipeline.
 - **Robot Firmware**: Scaffold only
-- **Next milestone**: GPU training (RTX 4060, 2048 envs, 100M+ steps) for locomotion, reward/hyperparameter tuning, sim-to-real transfer
+- **Next milestone**: Retrain Direct env with new asymmetric obs + domain randomization, tune reward weights, sim-to-real transfer

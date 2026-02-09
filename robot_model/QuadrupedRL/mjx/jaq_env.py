@@ -21,14 +21,17 @@ ACTOR_OBS_DIM = 60
 CRITIC_OBS_DIM = 107
 
 REWARD_WEIGHTS = {
-    'velocity': 0.35,
-    'yaw_rate': 0.20,
-    'orientation': 0.15,
-    'energy': 0.10,
-    'foot_slip': 0.10,
-    'alive': 0.10,
+    'velocity': 0.40,
+    'yaw_rate': 0.10,
+    'orientation': 0.05,
+    'energy': 0.05,
+    'foot_slip': 0.05,
+    'alive': 0.05,
+    'action_rate': 0.05,
+    'gait': 0.15,
+    'smoothness': 0.10,
 }
-REWARD_COEFF = 0.05
+REWARD_COEFF = 0.1
 
 STANCE_CONFIG = jnp.array([
     0.0, 0.15, -0.3,
@@ -36,8 +39,6 @@ STANCE_CONFIG = jnp.array([
     0.0, 0.15, -0.3,
     0.0, 0.15, -0.3,
 ])
-
-ATANH_0_9 = jnp.arctanh(jnp.array(0.9))
 
 
 class JaqCPGEnv(PipelineEnv):
@@ -53,7 +54,7 @@ class JaqCPGEnv(PipelineEnv):
         max_step_height: float = 0.4,
         cmd_vx_range: Tuple[float, float] = (-0.3, 0.5),
         cmd_yaw_range: Tuple[float, float] = (-1.0, 1.0),
-        stop_probability: float = 0.2,
+        stop_probability: float = 0.1,
         healthy_z_range: Tuple[float, float] = (-0.2, 0.35),
         max_roll: float = 1.0472,
         **kwargs,
@@ -125,7 +126,9 @@ class JaqCPGEnv(PipelineEnv):
         info = {
             'cpg_phases': self._init_phases,
             'cpg_frequencies': jnp.full(4, self._omega_base),
+            'prev_action': jnp.zeros(12),
             'last_action': jnp.zeros(12),
+            'foot_air_time': jnp.zeros(4),
             'cmd': cmd,
             'cmd_time': jnp.array(0.0),
             'cmd_interval': cmd_interval,
@@ -165,6 +168,13 @@ class JaqCPGEnv(PipelineEnv):
         step_count = info['step_count'] + 1
         sim_time = step_count * self.dt
 
+        foot_contacts = self._get_foot_contacts(pipeline_state)
+        foot_air_time = jnp.where(
+            foot_contacts > 0.5,
+            0.0,
+            info['foot_air_time'] + self.dt,
+        )
+
         rng, rng_cmd, rng_interval = jax.random.split(info['rng'], 3)
         new_cmd = self._sample_command(rng_cmd)
         new_interval = jax.random.uniform(rng_interval, minval=0.5, maxval=5.0)
@@ -177,7 +187,9 @@ class JaqCPGEnv(PipelineEnv):
         info.update(
             cpg_phases=new_phases,
             cpg_frequencies=frequencies,
+            prev_action=state.info['last_action'],
             last_action=action,
+            foot_air_time=foot_air_time,
             cmd=cmd,
             cmd_time=cmd_time,
             cmd_interval=cmd_interval,
@@ -261,6 +273,9 @@ class JaqCPGEnv(PipelineEnv):
         details['energy'] = self._reward_energy(pipeline_state)
         details['foot_slip'] = self._reward_foot_slip(pipeline_state)
         details['alive'] = jnp.array(1.0)
+        details['action_rate'] = self._reward_action_rate(info)
+        details['gait'] = self._reward_gait(pipeline_state, info)
+        details['smoothness'] = self._reward_smoothness(pipeline_state)
 
         total = sum(details[k] * REWARD_WEIGHTS[k] for k in REWARD_WEIGHTS) * REWARD_COEFF
         return total, details
@@ -271,28 +286,15 @@ class JaqCPGEnv(PipelineEnv):
         velocimeter = pipeline_state.sensordata[self._sensor_veloc_idx]
         lin_vel = velocimeter[:2]
 
-        cmd_is_zero = jnp.dot(lin_cmd, lin_cmd) < 1e-6
-
-        speed = jnp.linalg.norm(lin_vel)
-        stop_reward = 1.0 - jnp.minimum(speed / 0.3, 1.0)
-
-        proj_vel = jnp.dot(lin_cmd, lin_vel)
-        ort_vel = jnp.linalg.norm(lin_vel - lin_cmd * proj_vel / (jnp.dot(lin_cmd, lin_cmd) + 1e-8))
-        cmd_norm = jnp.linalg.norm(lin_cmd * jnp.array([1.5, 1.0]))
-        desired_speed = 1.5 / jnp.maximum(cmd_norm, 1e-6)
-        proj_rew = jnp.tanh(proj_vel * ATANH_0_9 / desired_speed)
-        ort_pen = 1.0 - jnp.minimum((ort_vel / 0.3) ** 2, 1.0)
-        move_reward = 0.67 * proj_rew + 0.33 * ort_pen
-
-        return jnp.where(cmd_is_zero, stop_reward, move_reward)
+        lin_error = jnp.sum((lin_vel - lin_cmd) ** 2)
+        return jnp.exp(-lin_error / 0.25)
 
     def _reward_yaw_rate(self, pipeline_state, info):
         yaw_cmd = info['cmd'][2]
         gyro = pipeline_state.sensordata[self._sensor_gyro_idx]
         yaw_rate = gyro[2]
-        max_yaw_rate = 3.0
-        error = yaw_rate - yaw_cmd * max_yaw_rate
-        return jnp.exp(-(error ** 2))
+        error = (yaw_rate - yaw_cmd) ** 2
+        return jnp.exp(-error / 0.25)
 
     def _reward_orientation(self, pipeline_state):
         rpy = _quat_to_rpy(pipeline_state.q[3:7])
@@ -327,6 +329,37 @@ class JaqCPGEnv(PipelineEnv):
         slip_penalty = foot_contacts * jnp.minimum(slip_speed / 0.5, 1.0)
         return 1.0 - jnp.sum(slip_penalty) / 4.0
 
+    def _reward_action_rate(self, info):
+        action_diff = info['last_action'] - info['prev_action']
+        return jnp.exp(-jnp.sum(action_diff ** 2))
+
+    def _reward_gait(self, pipeline_state, info):
+        foot_contacts = self._get_foot_contacts(pipeline_state)
+        n_contacts = jnp.sum(foot_contacts)
+        # Trot pattern: exactly 2 feet on ground at a time
+        contact_pattern = jnp.exp(-((n_contacts - 2.0) ** 2))
+        # Reward feet that have been cycling (were recently in air)
+        # Each foot that just landed (contact=1 but had air time) gets bonus
+        had_air = (info['foot_air_time'] > 0.02).astype(jnp.float32)
+        stepping = jnp.sum(had_air) / 4.0
+        return 0.5 * contact_pattern + 0.5 * stepping
+
+    def _reward_smoothness(self, pipeline_state):
+        gyro = pipeline_state.sensordata[self._sensor_gyro_idx]
+        accel = pipeline_state.sensordata[self._sensor_accel_idx]
+        # Penalize body angular velocity (shaking/wobbling)
+        gyro_penalty = jnp.sum(gyro ** 2)
+        # Penalize lateral/vertical acceleration spikes (jerky motion)
+        # accel[0]=x(forward), accel[1]=y(lateral), accel[2]=z(vertical)
+        # Allow forward accel, penalize lateral and vertical deviations from gravity
+        lateral_accel = accel[1] ** 2
+        vertical_accel = (accel[2] - 9.81) ** 2  # deviation from gravity
+        accel_penalty = lateral_accel + vertical_accel
+        # Combined: low gyro + low accel deviation = smooth motion
+        gyro_reward = jnp.exp(-gyro_penalty / 2.0)
+        accel_reward = jnp.exp(-accel_penalty / 20.0)
+        return 0.5 * gyro_reward + 0.5 * accel_reward
+
     def _compute_done(self, pipeline_state):
         rpy = _quat_to_rpy(pipeline_state.q[3:7])
         height = pipeline_state.q[2]
@@ -350,7 +383,7 @@ class JaqCPGEnv(PipelineEnv):
             rng_yaw, minval=self._cmd_yaw_range[0], maxval=self._cmd_yaw_range[1]
         )
         cmd = jnp.array([vx, 0.0, yaw])
-        stop_cmd = jnp.array([0.0, 0.0, yaw])
+        stop_cmd = jnp.array([0.0, 0.0, 0.0])
         return jnp.where(is_stop, stop_cmd, cmd)
 
     def _get_foot_contacts(self, pipeline_state) -> jax.Array:

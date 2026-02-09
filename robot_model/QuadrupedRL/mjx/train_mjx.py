@@ -14,6 +14,7 @@ from flax import linen
 from tensorboardX import SummaryWriter
 
 from mjx.jaq_env import JaqCPGEnv
+from mjx.jaq_direct_env import JaqDirectEnv
 
 
 def progress_fn(writer, start_time, num_steps, metrics):
@@ -35,7 +36,7 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--entropy-cost", type=float, default=0.01)
-    parser.add_argument("--discounting", type=float, default=0.97)
+    parser.add_argument("--discounting", type=float, default=0.99)
     parser.add_argument("--unroll-length", type=int, default=20)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--num-minibatches", type=int, default=4)
@@ -45,6 +46,12 @@ def parse_args():
     parser.add_argument("--checkpoint-dir", type=str, default="checkpoints_mjx")
     parser.add_argument("--logdir", type=str, default="runs_mjx")
     parser.add_argument("--restore", type=str, default=None)
+    parser.add_argument("--clipping-epsilon", type=float, default=0.2)
+    parser.add_argument("--lr-schedule", type=str, default="constant",
+                        choices=["constant", "linear"],
+                        help="Learning rate schedule: constant or linear decay")
+    parser.add_argument("--env", type=str, default="cpg", choices=["cpg", "direct"],
+                        help="Environment type: cpg (CPG locomotion) or direct (joint control)")
     return parser.parse_args()
 
 
@@ -57,8 +64,12 @@ def main():
     os.makedirs(log_path, exist_ok=True)
     os.makedirs(ckpt_path, exist_ok=True)
 
-    print(f"JaQ MJX CPG Locomotion — Brax PPO")
+    use_direct = args.env == "direct"
+    env_label = "Direct Joint Control" if use_direct else "CPG Locomotion"
+
+    print(f"JaQ MJX {env_label} — Brax PPO")
     print(f"=" * 55)
+    print(f"  Environment:      {args.env}")
     print(f"  Backend:          JAX {jax.__version__} ({jax.default_backend()})")
     print(f"  Num envs:         {args.num_envs}")
     print(f"  Num timesteps:    {args.num_timesteps}")
@@ -70,26 +81,56 @@ def main():
     print(f"  Unroll length:    {args.unroll_length}")
     print(f"  Batch size:       {args.batch_size}")
     print(f"  Num minibatches:  {args.num_minibatches}")
+    print(f"  Clipping epsilon: {args.clipping_epsilon}")
+    print(f"  LR schedule:      {args.lr_schedule}")
     print(f"  Normalize obs:    {args.normalize_observations}")
     print(f"  Log dir:          {log_path}")
     print(f"  Checkpoint dir:   {ckpt_path}")
     print()
 
-    env = JaqCPGEnv()
+    if use_direct:
+        env = JaqDirectEnv()
+    else:
+        env = JaqCPGEnv()
 
     writer = SummaryWriter(log_path)
 
-    def network_factory(observation_size, action_size, preprocess_observations_fn):
-        return ppo_networks.make_ppo_networks(
-            observation_size=observation_size,
-            action_size=action_size,
-            preprocess_observations_fn=preprocess_observations_fn,
-            policy_hidden_layer_sizes=(256, 256),
-            value_hidden_layer_sizes=(256, 256),
-            activation=linen.tanh,
-            policy_obs_key='state',
-            value_obs_key='privileged_state',
+    if use_direct:
+        def network_factory(observation_size, action_size, preprocess_observations_fn):
+            return ppo_networks.make_ppo_networks(
+                observation_size=observation_size,
+                action_size=action_size,
+                preprocess_observations_fn=preprocess_observations_fn,
+                policy_hidden_layer_sizes=(512, 256, 128),
+                value_hidden_layer_sizes=(512, 256, 128),
+                activation=linen.elu,
+                policy_obs_key='state',
+                value_obs_key='privileged_state',
+            )
+    else:
+        def network_factory(observation_size, action_size, preprocess_observations_fn):
+            return ppo_networks.make_ppo_networks(
+                observation_size=observation_size,
+                action_size=action_size,
+                preprocess_observations_fn=preprocess_observations_fn,
+                policy_hidden_layer_sizes=(256, 256),
+                value_hidden_layer_sizes=(256, 256),
+                activation=linen.tanh,
+                policy_obs_key='state',
+                value_obs_key='privileged_state',
+            )
+
+    if args.lr_schedule == "linear":
+        # Brax PPO passes learning_rate directly to optax.adam(), which accepts
+        # either a float or an optax schedule (step_count -> lr).
+        import optax
+        learning_rate = optax.linear_schedule(
+            init_value=args.learning_rate,
+            end_value=args.learning_rate * 0.01,
+            transition_steps=args.num_timesteps,
         )
+    else:
+        learning_rate = args.learning_rate
 
     train_fn = functools.partial(
         ppo.train,
@@ -97,9 +138,10 @@ def main():
         num_evals=args.num_evals,
         episode_length=args.episode_length,
         num_envs=args.num_envs,
-        learning_rate=args.learning_rate,
+        learning_rate=learning_rate,
         entropy_cost=args.entropy_cost,
         discounting=args.discounting,
+        clipping_epsilon=args.clipping_epsilon,
         unroll_length=args.unroll_length,
         batch_size=args.batch_size,
         num_minibatches=args.num_minibatches,

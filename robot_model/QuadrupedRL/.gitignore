@@ -150,3 +150,7 @@ MUJOCO_LOG.TXT
 *.hdf5
 wandb/
 videos/
+
+# MJX training artifacts
+checkpoints_mjx/
+runs_mjx/

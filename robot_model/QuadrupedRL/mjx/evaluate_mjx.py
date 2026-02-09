@@ -7,45 +7,31 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from brax.io import model as brax_model
-from brax.training.agents.ppo import networks as ppo_networks
-from brax.training.acme import running_statistics
-from flax import linen
 
-from mjx.jaq_env import JaqCPGEnv, REWARD_WEIGHTS
-
-
-def make_policy(env, params):
-    obs_size = env.observation_size
-    action_size = env.action_size
-
-    network = ppo_networks.make_ppo_networks(
-        observation_size=obs_size,
-        action_size=action_size,
-        preprocess_observations_fn=running_statistics.normalize,
-        policy_hidden_layer_sizes=(256, 256),
-        value_hidden_layer_sizes=(256, 256),
-        activation=linen.tanh,
-        policy_obs_key='state',
-        value_obs_key='privileged_state',
-    )
-
-    inference_fn = ppo_networks.make_inference_fn(network)(
-        params, deterministic=True
-    )
-    return inference_fn
+from mjx.jaq_env import JaqCPGEnv, REWARD_WEIGHTS as CPG_REWARD_WEIGHTS
+from mjx.jaq_direct_env import JaqDirectEnv, REWARD_WEIGHTS as DIRECT_REWARD_WEIGHTS
+from mjx.policy_utils import make_policy
 
 
 def run_headless(args):
-    env = JaqCPGEnv()
+    use_direct = args.env == "direct"
+    reward_weights = DIRECT_REWARD_WEIGHTS if use_direct else CPG_REWARD_WEIGHTS
+
+    if use_direct:
+        env = JaqDirectEnv()
+    else:
+        env = JaqCPGEnv()
+
     params = brax_model.load_params(args.checkpoint)
-    inference_fn = make_policy(env, params)
+    inference_fn = make_policy(env, params, env_type=args.env,
+                               normalize_observations=args.normalize_observations)
     jit_inference = jax.jit(inference_fn)
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
 
     all_returns = []
     all_lengths = []
-    all_details = {k: [] for k in REWARD_WEIGHTS}
+    all_details = {k: [] for k in reward_weights}
 
     for ep in range(args.episodes):
         rng = jax.random.PRNGKey(args.seed + ep)
@@ -58,7 +44,7 @@ def run_headless(args):
             )
 
         ep_return = 0.0
-        ep_details = {k: 0.0 for k in REWARD_WEIGHTS}
+        ep_details = {k: 0.0 for k in reward_weights}
         steps = 0
 
         for _ in range(args.max_steps):
@@ -67,7 +53,7 @@ def run_headless(args):
             state = jit_step(state, action)
 
             ep_return += float(state.reward)
-            for k in REWARD_WEIGHTS:
+            for k in reward_weights:
                 ep_details[k] += float(state.metrics.get(k, 0.0))
             steps += 1
 
@@ -88,19 +74,24 @@ def run_headless(args):
     print(f"  Return:  {np.mean(all_returns):8.4f} +/- {np.std(all_returns):8.4f}")
     print(f"  Length:  {np.mean(all_lengths):8.1f} +/- {np.std(all_lengths):8.1f}")
     print(f"\n  Reward breakdown (per-step averages):")
-    for k in REWARD_WEIGHTS:
+    for k in reward_weights:
         vals = all_details[k]
-        w = REWARD_WEIGHTS[k]
-        print(f"    {k:15s} (w={w:.2f}): {np.mean(vals):8.4f} +/- {np.std(vals):8.4f}")
+        w = reward_weights[k]
+        print(f"    {k:20s} (w={w:+.2f}): {np.mean(vals):8.4f} +/- {np.std(vals):8.4f}")
 
 
 def run_viewer(args):
     import mujoco
     import mujoco.viewer
 
-    env = JaqCPGEnv()
+    if args.env == "direct":
+        env = JaqDirectEnv()
+    else:
+        env = JaqCPGEnv()
+
     params = brax_model.load_params(args.checkpoint)
-    inference_fn = make_policy(env, params)
+    inference_fn = make_policy(env, params, env_type=args.env,
+                               normalize_observations=args.normalize_observations)
     jit_inference = jax.jit(inference_fn)
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
@@ -178,17 +169,23 @@ def parse_args():
     parser.add_argument("--viewer", action="store_true")
     parser.add_argument("--cmd", type=float, nargs=3, default=None)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--env", type=str, default="cpg", choices=["cpg", "direct"],
+                        help="Environment type: cpg (CPG locomotion) or direct (joint control)")
+    parser.add_argument("--normalize-observations", action="store_true",
+                        help="Use observation normalization (must match training)")
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
 
-    print(f"JaQ MJX Evaluation")
+    env_label = "Direct Joint Control" if args.env == "direct" else "CPG Locomotion"
+    print(f"JaQ MJX Evaluation — {env_label}")
     print(f"=" * 50)
-    print(f"  Checkpoint: {args.checkpoint}")
-    print(f"  Mode:       {'viewer' if args.viewer else 'headless'}")
-    print(f"  Episodes:   {args.episodes}")
+    print(f"  Environment: {args.env}")
+    print(f"  Checkpoint:  {args.checkpoint}")
+    print(f"  Mode:        {'viewer' if args.viewer else 'headless'}")
+    print(f"  Episodes:    {args.episodes}")
     if args.cmd:
         print(f"  Command:    vx={args.cmd[0]}, vy={args.cmd[1]}, yaw={args.cmd[2]}")
 
