@@ -144,6 +144,7 @@ class JaqDirectEnv(PipelineEnv):
             'perturbation_start': jnp.array(0),  # step when current perturbation started
             'perturbation_force': jnp.zeros(3),     # current perturbation force (xyz)
             'perturbation_duration': jnp.array(0),   # how many steps this perturbation lasts
+            'perturbation_interval': jnp.array(100), # steps between perturbations (randomized)
             'rng': rng,
             'rng_obs': rng_obs,
         }
@@ -172,21 +173,23 @@ class JaqDirectEnv(PipelineEnv):
         joint_targets = delayed_action * ACTION_SCALE + self._default_joint_angles
 
         # --- External force perturbation ---
-        rng, rng_cmd, rng_perturb_start, rng_perturb_force, rng_perturb_dur, rng_obs = (
-            jax.random.split(info['rng'], 6)
+        rng, rng_cmd, rng_perturb_start, rng_perturb_force, rng_perturb_dur, rng_perturb_int, rng_obs = (
+            jax.random.split(info['rng'], 7)
         )
 
-        # Check if we should start a new perturbation (~every 100 steps)
+        # Check if we should start a new perturbation (jittered interval ~80-120 steps)
         steps_since_perturb = step_count - info['perturbation_start']
-        should_start_perturb = steps_since_perturb > 100
+        should_start_perturb = steps_since_perturb > info['perturbation_interval']
         perturb_angle = jax.random.uniform(rng_perturb_force, (), minval=0.0, maxval=2.0 * jnp.pi)
         perturb_mag = jax.random.uniform(rng_perturb_start, (), minval=0.0, maxval=3.0)
         new_force = perturb_mag * jnp.array([jnp.cos(perturb_angle), jnp.sin(perturb_angle), 0.0])
-        new_duration = jax.random.randint(rng_perturb_dur, (), 5, 11)
+        new_duration = jax.random.randint(rng_perturb_dur, (), 5, 16)  # 5-15 steps
+        new_interval = jax.random.randint(rng_perturb_int, (), 80, 121)  # 80-120 steps
 
         perturbation_force = jnp.where(should_start_perturb, new_force, info['perturbation_force'])
         perturbation_start = jnp.where(should_start_perturb, step_count, info['perturbation_start'])
         perturbation_duration = jnp.where(should_start_perturb, new_duration, info['perturbation_duration'])
+        perturbation_interval = jnp.where(should_start_perturb, new_interval, info['perturbation_interval'])
 
         # Apply force if within perturbation window
         is_perturbing = (step_count - perturbation_start) < perturbation_duration
@@ -230,6 +233,7 @@ class JaqDirectEnv(PipelineEnv):
             perturbation_start=perturbation_start,
             perturbation_force=perturbation_force,
             perturbation_duration=perturbation_duration,
+            perturbation_interval=perturbation_interval,
             rng=rng,
             rng_obs=rng_obs,
         )
@@ -381,9 +385,10 @@ class JaqDirectEnv(PipelineEnv):
         details['foot_contact_pattern'] = contact_reward * dt
 
         # --- Foot air time (all 4 feet must participate) ---
-        just_landed = foot_contacts * (info['foot_air_time'] > 0.04).astype(jnp.float32)
+        # Use info_prev: info['foot_air_time'] is already reset to 0 for landing feet
+        just_landed = foot_contacts * (info_prev['foot_air_time'] > 0.04).astype(jnp.float32)
         stepping_reward = jnp.sum(just_landed) / 4.0
-        feet_stuck = (info['foot_ground_time'] > 0.5).astype(jnp.float32)
+        feet_stuck = (info_prev['foot_ground_time'] > 0.5).astype(jnp.float32)
         stuck_fraction = jnp.sum(feet_stuck) / 4.0
         air_time_reward = 0.6 * stepping_reward + 0.4 * (1.0 - stuck_fraction)
         details['foot_air_time'] = jnp.where(is_zero_cmd, 0.0, air_time_reward) * dt

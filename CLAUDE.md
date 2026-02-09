@@ -238,7 +238,7 @@ GPU-accelerated version of the CPG locomotion pipeline using MuJoCo MJX + JAX + 
 - **Domain randomization** (for sim-to-real transfer):
   - Observation noise: gyro σ=0.05, joint_pos σ=0.01, joint_vel σ=0.1
   - Action delay: 0-2 step ring buffer (simulates servo communication latency)
-  - External perturbations: random 0-3N forces every ~100 steps, lasting 5-15 steps
+  - External perturbations: random 0-3N forces every ~80-120 steps (jittered interval), lasting 5-15 steps
   - Initial state noise: ±0.05 rad joint pos, ±0.1 rad/s joint vel
 - Target height derived from keyframe q[2] = 0.25
 

@@ -123,11 +123,15 @@ def main():
     if args.lr_schedule == "linear":
         # Brax PPO passes learning_rate directly to optax.adam(), which accepts
         # either a float or an optax schedule (step_count -> lr).
+        # transition_steps must count gradient updates, not env steps.
+        # Per rollout: num_envs * unroll_length env steps, num_minibatches * num_updates_per_batch SGD steps.
         import optax
+        num_rollouts = args.num_timesteps // (args.num_envs * args.unroll_length)
+        num_gradient_steps = num_rollouts * args.num_minibatches * args.num_updates_per_batch
         learning_rate = optax.linear_schedule(
             init_value=args.learning_rate,
             end_value=args.learning_rate * 0.01,
-            transition_steps=args.num_timesteps,
+            transition_steps=num_gradient_steps,
         )
     else:
         learning_rate = args.learning_rate

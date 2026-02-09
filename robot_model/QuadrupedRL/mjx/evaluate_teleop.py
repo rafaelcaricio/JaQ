@@ -40,10 +40,11 @@ def deadzone(value, threshold=0.08):
 
 
 def scale_axis(value, out_min, out_max):
-    """Scale a [-1, 1] axis value to [out_min, out_max]."""
-    mid = (out_max + out_min) / 2.0
-    half_range = (out_max - out_min) / 2.0
-    return mid + value * half_range
+    """Scale a [-1, 1] axis value to [out_min, out_max], mapping 0 to 0."""
+    if value >= 0:
+        return value * out_max
+    else:
+        return -value * out_min
 
 
 def run_teleop(args):
