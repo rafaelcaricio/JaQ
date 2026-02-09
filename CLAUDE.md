@@ -232,7 +232,7 @@ GPU-accelerated version of the CPG locomotion pipeline using MuJoCo MJX + JAX + 
 - **Asymmetric actor-critic observations**:
   - Actor (48 dims, sim-to-real safe): gyro(3)×0.25 + gravity(3) + commands(3) + velocimeter(3) + joint_pos(12) + joint_vel(12) + last_action(12)
   - Critic (95 dims, privileged sim-only): actor(48) + foot_contacts(4) + foot_forces(12) + height(1) + foot_positions(12) + base_linvel(3) + rpy(2) + torso_contact(1) + torques(12)
-- **13-term reward** (all × dt): tracking_lin_vel(+1.5, exp), tracking_ang_vel(+0.8, exp), stand_still(+2.0), orientation(+1.0), foot_contact_pattern(+0.5), foot_air_time(+0.4), foot_clearance(+0.3), lin_vel_z(-2.0), base_height(-2.0), action_rate(-0.05), torque(-0.001), joint_vel(-0.01), foot_slip(-0.5), similar_to_default(-0.05)
+- **14-term reward** (all × dt): tracking_lin_vel(+1.5, exp), tracking_ang_vel(+0.8, exp), stand_still(+2.0), orientation(+1.0), foot_contact_pattern(+0.5), foot_air_time(+0.4), foot_clearance(+0.3), lin_vel_z(-2.0), base_height(-2.0), action_rate(-0.05), torque(-0.001), joint_vel(-0.01), foot_slip(-0.5), similar_to_default(-0.05)
 - Termination: roll/pitch > 30deg OR torso floor contact
 - Commands: vx[-0.3,0.5], vy[-0.2,0.2], yaw[-0.5,0.5], resample every 4s, 10% zero-velocity
 - **Domain randomization** (for sim-to-real transfer):
