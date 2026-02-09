@@ -116,9 +116,10 @@ def run_teleop(args):
             pygame.event.pump()
 
             # Read gamepad axes
+            # PS5 DualSense on Linux/SDL2: axes 0,1=left stick, 2=L2, 3,4=right stick, 5=R2
             raw_vx = -deadzone(joystick.get_axis(1))  # Left stick Y (inverted)
             raw_vy = -deadzone(joystick.get_axis(0))   # Left stick X (inverted for robot frame)
-            raw_yaw = -deadzone(joystick.get_axis(2))  # Right stick X (inverted)
+            raw_yaw = -deadzone(joystick.get_axis(3))  # Right stick X
 
             # Scale to command ranges
             vx = scale_axis(raw_vx, -0.3, 0.5)
