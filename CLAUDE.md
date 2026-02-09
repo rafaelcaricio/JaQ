@@ -13,21 +13,21 @@ cd control_app && npm install && npm run tauri dev
 # MuJoCo Simulation (Python 3.12)
 cd robot_model && ../.venv/bin/mjpython run_mujoco_viewer.py
 
-# RL Training (MJX GPU — primary)
-cd robot_model/QuadrupedRL
-PYTHONPATH=./ python mjx/train_mjx.py --env direct --num-envs 512 --num-timesteps 100000000 --run-name jaq_direct_v5
+# RL Setup (from robot_model/QuadrupedRL/)
+uv pip install -e .          # CPU
+uv pip install -e ".[cuda]"  # GPU (CUDA 12)
 
-# RL Eval (teleop with PS5 controller)
-PYTHONPATH=./ python mjx/evaluate_teleop.py --env direct --checkpoint checkpoints_mjx/<run>/final_model
+# RL Training
+jaq-train --env direct --num-envs 512 --num-timesteps 100000000 --run-name jaq_direct_v5
 
-# RL Eval (headless)
-PYTHONPATH=./ python mjx/evaluate_mjx.py --env direct --checkpoint checkpoints_mjx/<run>/final_model
+# RL Eval
+jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model            # headless
+jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model --viewer   # MuJoCo viewer
+jaq-teleop --env direct --checkpoint checkpoints_mjx/<run>/final_model          # PS5 controller
 
 # Robot Firmware (scaffold)
 cd robot-firmware && cargo build
 ```
-
-`pip` disabled in venv — use `uv pip install`.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ Onshape CAD export via `onshape-to-robot`. 12 revolute joints, position-controll
 
 **Domain randomization**: Obs noise, action delay (0-2 steps), external perturbations (0-3N), initial state noise.
 
-**Training results (v5, 5M steps, RTX 4060)**: Reward 992→1497, robot walks and tracks velocity commands.
+**Training results (v5, 100M steps, RTX 4060, 72 min)**: Reward 993→1780, eval 2057±66, 100% survival. Robot walks, tracks velocity, turns.
 
 ### Critical Quirks
 - `framequat` sensor rotated 90° — use `pipeline_state.q[3:7]` for roll/pitch/yaw
@@ -63,6 +63,6 @@ Protocol: SCServo v1 via `rustypot`, USB serial 1M baud, servo IDs 1-12.
 
 ## Current Status
 - **Control App**: Complete — 12-servo control with React UI
-- **RL Training**: Direct env v5 with Rudin-style rewards achieves walking at 5M steps. PS5 teleop eval working.
+- **RL Training**: Direct env v5 (Rudin-style rewards), 100M steps trained. Eval: 2057±66 reward, 100% survival. PS5 teleop eval working.
 - **Firmware**: Scaffold only
-- **Next**: Full 100M training run, gait quality tuning, sim-to-real transfer
+- **Next**: Longer training for gait quality, sim-to-real transfer

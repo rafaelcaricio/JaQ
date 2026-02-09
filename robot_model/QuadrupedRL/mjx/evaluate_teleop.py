@@ -4,7 +4,7 @@
 Controller mapping:
   Left stick Y  (axis 1)  -> Forward/back vx  [-0.3, 0.5] m/s
   Left stick X  (axis 0)  -> Lateral vy        [-0.2, 0.2] m/s
-  Right stick X (axis 2)  -> Yaw rate          [-0.5, 0.5] rad/s
+  Right stick X (axis 3)  -> Yaw rate          [-0.5, 0.5] rad/s
   Circle (button 1)       -> Reset episode
   Triangle (button 2)     -> Toggle pause
 
