@@ -43,6 +43,7 @@ ACTION_SCALE = 0.25
 
 # Observation scaling
 ANG_VEL_SCALE = 0.25
+ACCEL_SCALE = 0.1  # BNO055 accelerometer: ~10 m/s² at rest (gravity), normalize to ~1.0
 CMD_LIN_VEL_SCALE = 2.0
 CMD_ANG_VEL_SCALE = 0.25
 JOINT_POS_SCALE = 1.0
@@ -99,6 +100,7 @@ class JaqDirectEnv(PipelineEnv):
 
         self._sensor_gyro_idx = _sensor_range(mj_model, 'imu_gyro')
         self._sensor_veloc_idx = _sensor_range(mj_model, 'imu_velocimeter')
+        self._sensor_accel_idx = _sensor_range(mj_model, 'imu_accel')
         self._sensor_foot_pos_indices = [
             _sensor_range(mj_model, f'{name}_pos')
             for name in ['rb_foot', 'lb_foot', 'rf_foot', 'fl_foot']
@@ -258,10 +260,13 @@ class JaqDirectEnv(PipelineEnv):
 
         # Split dedicated obs rng for observation noise (avoids correlation with step rng)
         rng_obs = info.get('rng_obs', info['rng'])
-        rng_gyro, rng_jpos, rng_jvel = jax.random.split(rng_obs, 3)
+        rng_gyro, rng_accel, rng_jpos, rng_jvel = jax.random.split(rng_obs, 4)
 
         gyro = sensordata[self._sensor_gyro_idx]
         gyro = gyro + jax.random.normal(rng_gyro, (3,)) * 0.05
+
+        accel = sensordata[self._sensor_accel_idx]
+        accel = accel + jax.random.normal(rng_accel, (3,)) * 0.2  # BNO055 accel noise ~0.2 m/s²
 
         velocimeter = sensordata[self._sensor_veloc_idx]
         quat = pipeline_state.q[3:7]
@@ -281,12 +286,15 @@ class JaqDirectEnv(PipelineEnv):
             cmd[2] * CMD_ANG_VEL_SCALE,
         ])
 
-        # Actor obs: 48 dims (with observation noise for sim-to-real)
+        # Actor obs: 48 dims (BNO055 IMU + joint encoders, sim-to-real compatible)
+        # NOTE: Using accelerometer (not velocimeter) for sim-to-real compatibility.
+        # Real robot BNO055 IMU provides: gyro, accel, orientation — NOT linear velocity.
+        # Velocimeter remains available for reward computation and critic (privileged).
         actor_obs = jnp.concatenate([
             gyro * ANG_VEL_SCALE,                                    # 3
             projected_gravity,                                        # 3
             cmd_scaled,                                               # 3
-            velocimeter * ANG_VEL_SCALE,                              # 3
+            accel * ACCEL_SCALE,                                      # 3  (BNO055 accelerometer)
             (joint_pos_noisy - self._default_joint_angles) * JOINT_POS_SCALE,  # 12
             joint_vel_noisy * JOINT_VEL_SCALE,                        # 12
             info['last_action'],                                      # 12

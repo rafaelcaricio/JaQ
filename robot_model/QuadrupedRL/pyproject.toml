@@ -22,6 +22,7 @@ cuda = ["jax[cuda12]>=0.9"]
 jaq-train = "mjx.train_mjx:main"
 jaq-eval = "mjx.evaluate_mjx:main"
 jaq-teleop = "mjx.evaluate_teleop:main"
+jaq-verify = "mjx.verify_policy:main"
 
 [build-system]
 requires = ["hatchling"]
