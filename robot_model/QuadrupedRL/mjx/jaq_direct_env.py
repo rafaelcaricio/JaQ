@@ -344,7 +344,7 @@ class JaqDirectEnv(PipelineEnv):
 
         # ====== POSITIVE REWARDS (NO dt multiplication, per Rudin et al.) ======
 
-        # --- Velocity tracking (sigma=0.25, Rudin convention) ---
+        # --- Velocity tracking (tighter sigma for JaQ's velocity range) ---
         lin_vel_xy = velocimeter[:2]
         cmd_xy = cmd[:2]
         lin_vel_error = jnp.sum((lin_vel_xy - cmd_xy) ** 2)

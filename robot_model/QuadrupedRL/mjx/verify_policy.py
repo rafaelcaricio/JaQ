@@ -80,7 +80,7 @@ def build_scenarios() -> List[TestScenario]:
             name="turn_left",
             cmd=(0.0, 0.0, 0.4),
             criteria_builders=[
-                lambda m: Criterion("yaw_change", ">", 1.5, abs(m["avg_yaw_change"])),
+                lambda m: Criterion("yaw_change", ">", 1.5, m["avg_yaw_change"]),  # must be positive
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
                 lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
             ],
@@ -89,7 +89,7 @@ def build_scenarios() -> List[TestScenario]:
             name="turn_right",
             cmd=(0.0, 0.0, -0.4),
             criteria_builders=[
-                lambda m: Criterion("yaw_change", ">", 1.5, abs(m["avg_yaw_change"])),
+                lambda m: Criterion("yaw_change", "<", -1.5, m["avg_yaw_change"]),  # must be negative
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
                 lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
             ],

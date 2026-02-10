@@ -2,8 +2,11 @@
 import argparse
 import functools
 import os
+import sys
 import time
 from datetime import datetime
+
+sys.stdout.reconfigure(line_buffering=True)
 
 import jax
 import jax.numpy as jnp
@@ -24,7 +27,7 @@ def progress_fn(writer, start_time, num_steps, metrics):
     reward = float(metrics.get("eval/episode_reward", 0.0))
     ep_len = float(metrics.get("eval/avg_episode_length", 0.0))
     sps = float(metrics.get("training/sps", 0.0))
-    print(f"  step {num_steps:>10d} | reward {reward:>8.3f} | ep_len {ep_len:>6.0f} | sps {sps:>6.0f} | {elapsed:>6.0f}s")
+    print(f"  step {num_steps:>10d} | reward {reward:>8.3f} | ep_len {ep_len:>6.0f} | sps {sps:>6.0f} | {elapsed:>6.0f}s", flush=True)
 
 
 def parse_args():
@@ -161,17 +164,17 @@ def main():
         restore_checkpoint_path=args.restore,
     )
 
-    print("Starting training...")
+    print("Starting training...", flush=True)
     start = time.time()
     make_inference_fn, params, metrics = train_fn(environment=env)
     elapsed = time.time() - start
 
-    print(f"\nTraining complete in {elapsed:.1f}s")
-    print(f"  Final metrics: {metrics}")
+    print(f"\nTraining complete in {elapsed:.1f}s", flush=True)
+    print(f"  Final metrics: {metrics}", flush=True)
 
     model_path = os.path.join(ckpt_path, "final_model")
     brax_model.save_params(model_path, params)
-    print(f"  Saved params: {model_path}")
+    print(f"  Saved params: {model_path}", flush=True)
 
     writer.close()
 
