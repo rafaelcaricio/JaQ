@@ -24,7 +24,7 @@ def progress_fn(writer, start_time, num_steps, metrics):
     reward = float(metrics.get("eval/episode_reward", 0.0))
     ep_len = float(metrics.get("eval/avg_episode_length", 0.0))
     sps = float(metrics.get("training/sps", 0.0))
-    print(f"  step {num_steps:>10d} | reward {reward:>8.3f} | ep_len {ep_len:>6.0f} | sps {sps:>6.0f} | {elapsed:>6.0f}s", flush=True)
+    print(f"  step {num_steps:>10d} | reward {reward:>8.3f} | ep_len {ep_len:>6.0f} | sps {sps:>6.0f} | {elapsed:>6.0f}s")
 
 
 def parse_args():
@@ -38,24 +38,22 @@ def parse_args():
     parser.add_argument("--entropy-cost", type=float, default=0.01)
     parser.add_argument("--discounting", type=float, default=0.99)
     parser.add_argument("--unroll-length", type=int, default=20)
-    parser.add_argument("--batch-size", type=int, default=1024)
+    parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--num-minibatches", type=int, default=4)
-    parser.add_argument("--num-updates-per-batch", type=int, default=2)
+    parser.add_argument("--num-updates-per-batch", type=int, default=4)
     parser.add_argument("--reward-scaling", type=float, default=1.0,
                         help="Reward scaling factor (amplifies advantage signal)")
-    parser.add_argument("--max-grad-norm", type=float, default=0.5,
+    parser.add_argument("--max-grad-norm", type=float, default=None,
                         help="Max gradient norm for clipping (None=disabled)")
     parser.add_argument("--normalize-observations", action="store_true")
     parser.add_argument("--num-evals", type=int, default=10)
     parser.add_argument("--checkpoint-dir", type=str, default="checkpoints_mjx")
     parser.add_argument("--logdir", type=str, default="runs_mjx")
     parser.add_argument("--restore", type=str, default=None)
-    parser.add_argument("--clipping-epsilon", type=float, default=0.1)
-    parser.add_argument("--lr-schedule", type=str, default="adaptive_kl",
-                        choices=["constant", "linear", "adaptive_kl"],
-                        help="Learning rate schedule: constant, linear decay, or adaptive KL")
-    parser.add_argument("--desired-kl", type=float, default=0.015,
-                        help="Target KL for adaptive KL schedule")
+    parser.add_argument("--clipping-epsilon", type=float, default=0.2)
+    parser.add_argument("--lr-schedule", type=str, default="constant",
+                        choices=["constant", "linear"],
+                        help="Learning rate schedule: constant or linear decay")
     parser.add_argument("--env", type=str, default="cpg", choices=["cpg", "direct"],
                         help="Environment type: cpg (CPG locomotion) or direct (joint control)")
     return parser.parse_args()
@@ -91,8 +89,6 @@ def main():
     print(f"  Reward scaling:   {args.reward_scaling}")
     print(f"  Max grad norm:    {args.max_grad_norm}")
     print(f"  LR schedule:      {args.lr_schedule}")
-    if args.lr_schedule == "adaptive_kl":
-        print(f"  Desired KL:       {args.desired_kl}")
     print(f"  Normalize obs:    {args.normalize_observations}")
     print(f"  Log dir:          {log_path}")
     print(f"  Checkpoint dir:   {ckpt_path}")
@@ -131,16 +127,24 @@ def main():
             )
 
     if args.lr_schedule == "linear":
+        # NOTE: Current Brax PPO (2025+) does jnp.array(learning_rate) for logging,
+        # which crashes with optax schedule functions. The learning_rate_schedule param
+        # only supports NONE and ADAPTIVE_KL. Linear decay is not natively supported.
+        # Using constant LR instead (previous successful training effectively used
+        # constant LR due to a transition_steps bug, and achieved good results).
         print(f"  WARNING: --lr-schedule linear not supported by current Brax version.")
         print(f"           Using constant learning rate {args.learning_rate} instead.")
+        learning_rate = args.learning_rate
+    else:
+        learning_rate = args.learning_rate
 
-    # Build train_fn kwargs
-    train_kwargs = dict(
+    train_fn = functools.partial(
+        ppo.train,
         num_timesteps=args.num_timesteps,
         num_evals=args.num_evals,
         episode_length=args.episode_length,
         num_envs=args.num_envs,
-        learning_rate=args.learning_rate,
+        learning_rate=learning_rate,
         entropy_cost=args.entropy_cost,
         discounting=args.discounting,
         clipping_epsilon=args.clipping_epsilon,
@@ -156,16 +160,6 @@ def main():
         progress_fn=functools.partial(progress_fn, writer, time.time()),
         restore_checkpoint_path=args.restore,
     )
-
-    # Adaptive KL: auto-adjust LR to maintain target KL divergence
-    if args.lr_schedule == "adaptive_kl":
-        train_kwargs['learning_rate_schedule'] = 'ADAPTIVE_KL'
-        train_kwargs['desired_kl'] = args.desired_kl
-
-    train_fn = functools.partial(ppo.train, **train_kwargs)
-
-    import sys
-    sys.stdout.reconfigure(line_buffering=True)
 
     print("Starting training...")
     start = time.time()

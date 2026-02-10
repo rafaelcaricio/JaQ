@@ -17,18 +17,16 @@ REWARD_WEIGHTS = {
     'tracking_ang_vel': 0.5,
     'cmd_vel_bonus': 0.5,
     'stand_still': 0.2,
-    'foot_contact_pattern': 0.8,   # v6: trot enforcement (was 0.3)
-    'foot_air_time': 1.5,          # v6: proper stepping (was 1.0)
-    'foot_clearance': 0.8,         # v6: bell-curve target height (was 0.3)
+    'foot_contact_pattern': 0.3,
+    'foot_air_time': 1.0,
+    'foot_clearance': 0.3,
     # --- Penalty terms (WITH dt multiplication) ---
-    'orientation': -5.0,
+    'orientation': -5.0,       # penalty-only (Rudin convention)
     'base_height': -2.0,
-    'feet_stuck_penalty': -4.0,    # v6: stronger (was -2.0)
-    'foot_slip': -0.5,             # v6: penalize shuffling harder (was -0.3)
+    'feet_stuck_penalty': -2.0,
+    'foot_slip': -0.3,
     'lin_vel_z': -2.0,
-    'ang_vel_xy': -0.05,           # v6: new — roll/pitch rate (Rudin)
     'action_rate': -0.01,
-    'dof_acc': -2.5e-7,            # v6: new — joint acceleration (Rudin)
     'torque': -0.0001,
     'joint_vel': -0.01,
     'similar_to_default': -0.05,
@@ -57,7 +55,7 @@ class JaqDirectEnv(PipelineEnv):
 
     def __init__(
         self,
-        cmd_vx_range: Tuple[float, float] = (-0.5, 0.5),
+        cmd_vx_range: Tuple[float, float] = (-0.3, 0.5),
         cmd_vy_range: Tuple[float, float] = (-0.2, 0.2),
         cmd_yaw_range: Tuple[float, float] = (-0.5, 0.5),
         stop_probability: float = 0.1,
@@ -134,7 +132,6 @@ class JaqDirectEnv(PipelineEnv):
 
         info = {
             'last_action': jnp.zeros(12),
-            'last_joint_vel': jnp.zeros(12),
             'cmd': cmd,
             'cmd_time': jnp.array(0.0),
             'step_count': jnp.array(0),
@@ -225,7 +222,6 @@ class JaqDirectEnv(PipelineEnv):
         info = dict(state.info)
         info.update(
             last_action=action,
-            last_joint_vel=pipeline_state.qd[6:],
             cmd=cmd,
             cmd_time=cmd_time,
             step_count=step_count,
@@ -336,7 +332,6 @@ class JaqDirectEnv(PipelineEnv):
         velocimeter = pipeline_state.sensordata[self._sensor_veloc_idx]
         gyro = pipeline_state.sensordata[self._sensor_gyro_idx]
         joint_pos = pipeline_state.q[7:]
-        joint_vel = pipeline_state.qd[6:]
         foot_contacts = info['foot_contacts']
 
         # ====== POSITIVE REWARDS (NO dt multiplication, per Rudin et al.) ======
@@ -358,68 +353,49 @@ class JaqDirectEnv(PipelineEnv):
         vel_match = jnp.clip(vel_along_cmd / jnp.maximum(cmd_speed, 1e-6), -0.5, 1.0)
         details['cmd_vel_bonus'] = jnp.where(is_zero_cmd, 0.0, vel_match)
 
-        # --- Standing still (only active when cmd ~ 0) ---
+        # --- Standing still (only active when cmd ≈ 0) ---
         body_velocity = jnp.sqrt(jnp.sum(velocimeter[:2] ** 2) + gyro[2] ** 2)
         joint_pose_error = jnp.sum((joint_pos - self._default_joint_angles) ** 2)
         stand_reward = jnp.exp(-body_velocity / 0.1) * jnp.exp(-joint_pose_error / 0.5)
         details['stand_still'] = jnp.where(is_zero_cmd, stand_reward, 0.0)
 
-        # --- Foot contact pattern (v6: enforce trot diagonal alternation) ---
+        # --- Foot contact pattern ---
         n_contacts = jnp.sum(foot_contacts)
-        diag1 = foot_contacts[0] * foot_contacts[3]  # RB * FL
-        diag2 = foot_contacts[1] * foot_contacts[2]  # LB * RF
-        # Reward exclusive diagonal: one pair down, other up
-        diag_exclusive = diag1 * (1.0 - diag2) + diag2 * (1.0 - diag1)
-        # Target exactly 2 contacts (tight sigma)
-        two_contact_bonus = jnp.exp(-((n_contacts - 2.0) ** 2) / 0.25)
-        # Allow brief 4-contact transitions during gait phase switches
-        four_contact_ok = jnp.exp(-((n_contacts - 4.0) ** 2) / 0.5) * 0.3
         stand_contact = jnp.exp(-((n_contacts - 4.0) ** 2) / 0.5)
-        contact_reward = jnp.where(
-            is_zero_cmd,
-            stand_contact,
-            diag_exclusive * two_contact_bonus + four_contact_ok,
-        )
+        move_contact = jnp.exp(-((n_contacts - 2.5) ** 2) / 1.0)
+        diag_bonus = jnp.maximum(
+            foot_contacts[0] * foot_contacts[3],  # RB * FL
+            foot_contacts[1] * foot_contacts[2],  # LB * RF
+        ) * 0.3
+        contact_reward = jnp.where(is_zero_cmd, stand_contact, move_contact + diag_bonus)
         details['foot_contact_pattern'] = contact_reward
 
-        # --- Foot air time (v6: min swing threshold + bell curve target) ---
+        # --- Foot air time (continuous swing bonus + landing reward) ---
         air_time = info['foot_air_time']
         swing_mask = (1.0 - foot_contacts)
-        MIN_SWING_TIME = 0.08   # 4 control steps — eliminates micro-lifts
-        TARGET_SWING_TIME = 0.20  # target swing duration for trot ~2.5 Hz
-        # Bell curve around target swing duration, zero below minimum
-        air_clipped = jnp.maximum(air_time - MIN_SWING_TIME, 0.0)
-        target_clipped = TARGET_SWING_TIME - MIN_SWING_TIME  # 0.12s
-        swing_quality = jnp.exp(-((air_clipped - target_clipped) ** 2) / 0.01)
-        # Normalize by swing feet count (not /4)
-        n_swing = jnp.maximum(jnp.sum(swing_mask), 1.0)
-        continuous_swing = jnp.sum(swing_quality * swing_mask) / n_swing
-        # Landing bonus: only for real steps (air_time > MIN_SWING_TIME)
-        just_landed = foot_contacts * (info_prev['foot_air_time'] > MIN_SWING_TIME).astype(jnp.float32)
+        continuous_swing = jnp.sum(jnp.minimum(air_time, 0.3) * swing_mask) / 4.0
+        just_landed = foot_contacts * (info_prev['foot_air_time'] > 0.04).astype(jnp.float32)
         landing_bonus = jnp.sum(just_landed) / 4.0
-        air_time_reward = 0.7 * continuous_swing + 0.3 * landing_bonus
+        air_time_reward = 0.5 * continuous_swing + 0.5 * landing_bonus
         details['foot_air_time'] = jnp.where(is_zero_cmd, 0.0, air_time_reward)
 
-        # --- Foot clearance (v6: bell curve around target height) ---
+        # --- Foot clearance (reward swing feet above target height) ---
         foot_positions = jnp.stack([
             pipeline_state.sensordata[idx]
             for idx in self._sensor_foot_pos_indices
         ])
         foot_z = foot_positions[:, 2]
         swing_mask_z = (1.0 - foot_contacts)
-        TARGET_CLEARANCE = 0.04  # 4cm foot center height (~2.5cm above resting)
-        clearance_error = (foot_z - TARGET_CLEARANCE) ** 2
-        clearance_quality = jnp.exp(-clearance_error / 0.0008)  # sigma ~2.8cm
-        n_swing_z = jnp.maximum(jnp.sum(swing_mask_z), 1.0)
-        clearance = jnp.sum(clearance_quality * swing_mask_z) / n_swing_z
-        details['foot_clearance'] = jnp.where(is_zero_cmd, 0.0, clearance)
+        clearance = jnp.sum(jnp.maximum(foot_z - 0.02, 0.0) * swing_mask_z)
+        details['foot_clearance'] = clearance
 
         # ====== PENALTY TERMS (WITH dt multiplication) ======
 
-        # --- Orientation (gravity projection) ---
+        # --- Orientation (penalty-only, Rudin convention: gravity projection) ---
         quat = pipeline_state.q[3:7]
         rot = _quat_to_rot(quat)
         projected_gravity = rot.T @ jnp.array([0.0, 0.0, -1.0])
+        # Penalize deviation from upright: sum of squared xy gravity components
         details['orientation'] = (projected_gravity[0] ** 2 + projected_gravity[1] ** 2) * dt
 
         # --- Base height ---
@@ -441,24 +417,17 @@ class JaqDirectEnv(PipelineEnv):
         slip_penalty = foot_contacts * jnp.minimum(slip_speed / 0.3, 1.0)
         details['foot_slip'] = jnp.sum(slip_penalty) / 4.0 * dt
 
-        # --- Regularization (all x dt) ---
+        # --- Regularization (all × dt) ---
         z_vel = pipeline_state.qd[2]
         details['lin_vel_z'] = z_vel ** 2 * dt
-
-        # v6: Roll/pitch rate penalty (Rudin ang_vel_xy)
-        details['ang_vel_xy'] = (gyro[0] ** 2 + gyro[1] ** 2) * dt
 
         action_diff = info['last_action'] - info_prev['last_action']
         details['action_rate'] = jnp.sum(action_diff ** 2) * dt
 
-        # v6: Joint acceleration penalty (Rudin dof_acc)
-        joint_vel_prev = info_prev['last_joint_vel']
-        joint_acc = (joint_vel - joint_vel_prev) / dt
-        details['dof_acc'] = jnp.sum(joint_acc ** 2) * dt
-
         torques = pipeline_state.qfrc_actuator[6:]
         details['torque'] = jnp.sum(torques ** 2) * dt
 
+        joint_vel = pipeline_state.qd[6:]
         details['joint_vel'] = jnp.sum(joint_vel ** 2) * dt
 
         details['similar_to_default'] = jnp.sum(
