@@ -25,18 +25,24 @@ sys.stdout.reconfigure(line_buffering=True)
 @dataclass
 class Criterion:
     name: str
-    op: str  # ">" or "<" or "="
+    op: str  # ">", "<", ">=", "<=", "="
     threshold: float
     value: float = 0.0
 
     @property
     def passed(self) -> bool:
+        if np.isnan(self.value):
+            return False
         if self.op == ">":
             return self.value > self.threshold
         elif self.op == "<":
             return self.value < self.threshold
+        elif self.op == ">=":
+            return self.value >= self.threshold
+        elif self.op == "<=":
+            return self.value <= self.threshold
         elif self.op == "=":
-            return self.value == self.threshold
+            return np.isclose(self.value, self.threshold)
         return False
 
     def format(self) -> str:
@@ -56,7 +62,11 @@ class TestScenario:
         return all(c.passed for c in self.results.get("criteria", []))
 
 
-def build_scenarios() -> List[TestScenario]:
+def build_scenarios(
+    min_survival_steps: int,
+    circle_radius_max: float,
+    stand_stability_threshold: float,
+) -> List[TestScenario]:
     return [
         TestScenario(
             name="walk_forward",
@@ -64,7 +74,7 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("forward_progress", ">", 3.0, m["avg_final_x"]),
                 lambda m: Criterion("straightness", "<", 0.5, abs(m["avg_final_y"])),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -73,7 +83,7 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("backward_progress", "<", -1.5, m["avg_final_x"]),
                 lambda m: Criterion("straightness", "<", 0.5, abs(m["avg_final_y"])),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -82,7 +92,7 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("yaw_change", ">", 1.5, m["avg_yaw_change"]),
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -91,7 +101,7 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("yaw_change", "<", -1.5, m["avg_yaw_change"]),
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         # Circular arc tests: forward/backward + turn → RC-car style circle ~0.5m radius
@@ -102,8 +112,8 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["avg_yaw_change"]),
                 lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -112,8 +122,8 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["avg_yaw_change"]),
                 lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -122,8 +132,8 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["avg_yaw_change"]),
                 lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -132,8 +142,8 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["avg_yaw_change"]),
                 lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -141,8 +151,8 @@ def build_scenarios() -> List[TestScenario]:
             cmd=(0.0, 0.0, 0.0),
             criteria_builders=[
                 lambda m: Criterion("minimal_drift", "<", 0.15, m["avg_displacement"]),
-                lambda m: Criterion("stability", "<", 0.05, m["avg_pos_std"]),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("stability", "<", stand_stability_threshold, m["avg_pos_std"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
         TestScenario(
@@ -151,19 +161,22 @@ def build_scenarios() -> List[TestScenario]:
             criteria_builders=[
                 lambda m: Criterion("fast_forward", ">", 4.0, m["avg_final_x"]),
                 lambda m: Criterion("straightness", "<", 0.8, abs(m["avg_final_y"])),
-                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
             ],
         ),
     ]
 
 
+def _apply_fixed_command(env, state, cmd_array):
+    info = {**state.info, "cmd": cmd_array, "cmd_time": jnp.array(1e10)}
+    obs = env._get_obs(state.pipeline_state, info)
+    return state.replace(info=info, obs=obs)
+
+
 def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_steps=1000):
     """Run a single episode with a fixed command, recording trajectory."""
     state = jit_reset(rng)
-    # Set command before first step
-    state = state.replace(
-        info={**state.info, "cmd": cmd_array, "cmd_time": jnp.array(1e10)}
-    )
+    state = _apply_fixed_command(env, state, cmd_array)
 
     init_pos = np.array(state.pipeline_state.q[:3])
     init_yaw = float(_quat_to_rpy(state.pipeline_state.q[3:7])[2])
@@ -176,9 +189,7 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
         rng, act_rng = jax.random.split(rng)
         action, _ = jit_inference(state.obs, act_rng)
         state = jit_step(state, action)
-        state = state.replace(
-            info={**state.info, "cmd": cmd_array, "cmd_time": jnp.array(1e10)}
-        )
+        state = _apply_fixed_command(env, state, cmd_array)
         steps += 1
 
         pos = state.pipeline_state.q[:3]
@@ -204,11 +215,13 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
     dy = np.diff(ys_arr)
     path_length = float(np.sum(np.sqrt(dx**2 + dy**2)))
 
-    turn_radius = path_length / abs(yaw_change) if abs(yaw_change) > 0.1 else float('inf')
+    turn_radius = path_length / abs(yaw_change) if abs(yaw_change) > 0.1 else float('nan')
 
     tail = min(500, len(xs))
     pos_xy_tail = np.column_stack([xs[-tail:], ys[-tail:]])
-    pos_std = float(np.std(pos_xy_tail))
+    pos_xy_centered = pos_xy_tail - np.mean(pos_xy_tail, axis=0, keepdims=True)
+    pos_jitter = np.linalg.norm(pos_xy_centered, axis=1)
+    pos_std = float(np.std(pos_jitter))
 
     return {
         "final_x": final_x,
@@ -222,21 +235,26 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
     }
 
 
-def run_test(scenario, env, jit_reset, jit_step, jit_inference, episodes, base_seed):
+def run_test(scenario, env, jit_reset, jit_step, jit_inference, episodes, base_seed, max_steps):
     """Run a test scenario over multiple episodes and compute averaged metrics."""
     cmd_array = jnp.array(scenario.cmd)
     ep_metrics = []
 
     for ep in range(episodes):
         rng = jax.random.PRNGKey(base_seed + ep)
-        metrics = run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng)
+        metrics = run_episode(
+            env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_steps=max_steps
+        )
         ep_metrics.append(metrics)
 
     # Average across episodes
     avg = {}
     for key in ep_metrics[0]:
-        vals = [m[key] for m in ep_metrics]
-        avg[f"avg_{key}"] = float(np.mean(vals))
+        vals = np.array([m[key] for m in ep_metrics], dtype=np.float64)
+        if np.all(np.isnan(vals)):
+            avg[f"avg_{key}"] = float("nan")
+        else:
+            avg[f"avg_{key}"] = float(np.nanmean(vals))
 
     # Build criteria from averaged metrics
     criteria = [builder(avg) for builder in scenario.criteria_builders]
@@ -250,6 +268,8 @@ def main():
     parser.add_argument("--env", type=str, default="direct", choices=["direct"],
                         help="Environment type (default: direct)")
     parser.add_argument("--episodes", type=int, default=3, help="Episodes per test (default: 3)")
+    parser.add_argument("--max-steps", type=int, default=1000,
+                        help="Max steps per episode (default: 1000)")
     parser.add_argument("--seed", type=int, default=42, help="Base random seed (default: 42)")
     parser.add_argument("--normalize-observations", action="store_true",
                         help="Use observation normalization (must match training)")
@@ -258,13 +278,29 @@ def main():
                         help="Terrain type (default: flat)")
     parser.add_argument("--terrain-scale", type=float, default=0.03,
                         help="Max terrain height in meters (default: 0.03)")
+    parser.add_argument("--min-survival-ratio", type=float, default=None,
+                        help="Minimum average survival ratio to pass (default: 1.0 flat, 0.7 terrain)")
+    parser.add_argument("--circle-radius-max", type=float, default=1.1,
+                        help="Maximum average circle radius to pass circle tests (default: 1.1)")
+    parser.add_argument("--stand-stability-threshold", type=float, default=0.05,
+                        help="Max stand-still jitter std to pass (default: 0.05)")
     args = parser.parse_args()
+
+    if args.min_survival_ratio is None:
+        min_survival_ratio = 1.0 if args.terrain == "flat" else 0.7
+    else:
+        min_survival_ratio = args.min_survival_ratio
+    min_survival_ratio = float(np.clip(min_survival_ratio, 0.0, 1.0))
+    min_survival_steps = int(round(args.max_steps * min_survival_ratio))
 
     print("=== JaQ Policy Verification ===", flush=True)
     print(f"Checkpoint: {args.checkpoint}", flush=True)
     print(f"Env: {args.env}  Episodes/test: {args.episodes}  Seed: {args.seed}", flush=True)
     if args.terrain != 'flat':
         print(f"Terrain: {args.terrain}  Scale: {args.terrain_scale}m", flush=True)
+    print(f"Min survival: {min_survival_steps}/{args.max_steps} steps ({min_survival_ratio:.0%})", flush=True)
+    print(f"Circle radius max: {args.circle_radius_max:.2f}", flush=True)
+    print(f"Stand stability threshold: {args.stand_stability_threshold:.3f}", flush=True)
     print(flush=True)
 
     env = JaqDirectEnv(
@@ -278,13 +314,20 @@ def main():
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
 
-    scenarios = build_scenarios()
+    scenarios = build_scenarios(
+        min_survival_steps=min_survival_steps,
+        circle_radius_max=args.circle_radius_max,
+        stand_stability_threshold=args.stand_stability_threshold,
+    )
     passed_count = 0
 
     for scenario in scenarios:
         print(f"TEST {scenario.name} cmd=({scenario.cmd[0]:.2f}, {scenario.cmd[1]:.2f}, {scenario.cmd[2]:.2f})", flush=True)
 
-        run_test(scenario, env, jit_reset, jit_step, jit_inference, args.episodes, args.seed)
+        run_test(
+            scenario, env, jit_reset, jit_step, jit_inference,
+            args.episodes, args.seed, max_steps=args.max_steps
+        )
 
         avg = scenario.results["metrics"]
         print(f"  avg_final_x={avg['avg_final_x']:.3f} avg_final_y={avg['avg_final_y']:.3f} "

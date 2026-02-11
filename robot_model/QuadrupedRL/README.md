@@ -37,9 +37,17 @@ CleanRL PPO implementation.
 - For PyBullet: `pybullet>=3.2`
 - For TensorBoard logging: `tensorboard`
 
-## CPG Locomotion (JaQ)
+## Primary Training Docs
 
-The primary training pipeline for JaQ uses a Central Pattern Generator (CPG) combined with PPO reinforcement learning. The policy outputs CPG parameters (frequency offsets, stride amplitudes, step heights), and the CPG module converts these into joint angle targets via analytical IK.
+Use these first when training JaQ policies:
+
+- `docs/MJX_TRAINING_PLAYBOOK.md` (canonical training-science playbook)
+- `../../WORK.md` from repo root or `mjx/WORK.md` (quick command guide)
+- `mjx/train_mjx.py`, `mjx/jaq_direct_env.py`, `mjx/verify_policy.py` (code source of truth)
+
+## Legacy CPG Locomotion (JaQ)
+
+Legacy baseline pipeline: a Central Pattern Generator (CPG) combined with PPO reinforcement learning. The policy outputs CPG parameters (frequency offsets, stride amplitudes, step heights), and the CPG module converts these into joint angle targets via analytical IK.
 
 ### Architecture
 
@@ -140,6 +148,55 @@ PYTHONPATH=./ python train_cpg.py --config configs/jaq_cpg_flat.yaml \
     --resume checkpoints/jaq_v1/checkpoint_10.pt --run-name jaq_v1_cont
 ```
 
+## MJX Direct Policy Pipeline (Current)
+
+The actively developed JaQ training pipeline is the MJX direct-control stack in `mjx/`.
+Production training baseline is NVIDIA RTX 4060.
+
+For full experiment design and troubleshooting guidance, use
+`docs/MJX_TRAINING_PLAYBOOK.md`.
+
+Use console scripts after `uv pip install -e .`:
+
+```bash
+# Flat staged training
+jaq-train --env direct --terrain flat --num-envs 512 \
+  --num-timesteps 30000000 --learning-rate 1e-4 --entropy-cost 0.008 \
+  --stage2-timesteps 30000000 --stage2-learning-rate 5e-5 --stage2-entropy-cost 0.003 \
+  --curriculum-steps 4000 --run-name v17_flat_staged
+
+# Wave terrain fine-tune from flat checkpoint
+jaq-train --env direct --terrain wave --terrain-scale 0.03 --num-envs 512 \
+  --num-timesteps 20000000 --learning-rate 1e-4 --entropy-cost 0.008 \
+  --stage2-timesteps 20000000 --stage2-learning-rate 5e-5 --stage2-entropy-cost 0.003 \
+  --restore checkpoints_mjx/<flat_run>/final_model --run-name v17_wave_staged
+
+# Headless eval
+jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model
+
+# Behavioral verification (10 tests; terrain-aware defaults)
+jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model --episodes 10
+jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model \
+  --terrain wave --terrain-scale 0.03 --episodes 10
+```
+
+Key assumptions in the current direct env:
+
+- Asymmetric actor-critic: actor=48 dims, critic=95 dims
+- Policy/value networks: `(512, 256, 128)` ELU
+- Reward follows Rudin-style convention (positive terms no `dt`, penalties with `dt`)
+- Reward includes explicit cross-track velocity penalty to reduce lateral drift
+- Curriculum ramps command amplitude, delay, and perturbation force (`--curriculum-steps`)
+- Termination uses roll/pitch limits plus torso-contact grace window
+- Use staged fine-tuning (`--stage2-*`) for effective LR/entropy decay (preferred over linear schedule)
+
+Verifier defaults:
+
+- `min-survival-ratio=1.0` on flat terrain
+- `min-survival-ratio=0.7` on wave/perlin terrain
+- `circle-radius-max=1.1`
+- Stand stability uses centered positional jitter metric
+
 ## Legacy Training (Tianshou)
 
 ### Aliengo (PyBullet)
@@ -157,4 +214,5 @@ PYTHONPATH=./ python example/loct/train_jaq.py --task example/jaq_loct.yaml \
   --batch-size 4096 --step-per-epoch 80000 --run-name jaq_v1
 ```
 
-For detailed Tianshou-based JaQ training instructions, see [docs/JAQ_TRAINING.md](docs/JAQ_TRAINING.md).
+For archived Tianshou-based JaQ training instructions, see
+[docs/JAQ_TRAINING.md](docs/JAQ_TRAINING.md).

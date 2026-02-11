@@ -1,153 +1,167 @@
-# MJX GPU Training — Setup & Run Guide
+# MJX Training and Verification Guide (Updated)
 
-## What This Is
+Canonical reference:
+- `robot_model/QuadrupedRL/docs/MJX_TRAINING_PLAYBOOK.md` (experiment protocol, tuning guidance, acceptance gates)
 
-JaQ quadruped robot RL training using MuJoCo MJX (JAX GPU backend) + Brax PPO.
-The pipeline is fully built and verified on macOS CPU. This guide is for running
-full-scale training on a Linux desktop with an NVIDIA RTX 4060 GPU.
+## What This Covers
 
-## Current State
+Current RL pipeline for JaQ in `robot_model/QuadrupedRL/mjx/` using:
+- MuJoCo MJX physics
+- Brax PPO
+- Direct joint residual control (`JaqDirectEnv`)
 
-- All code is in `robot_model/QuadrupedRL/mjx/`
-- 1M-step CPU training verified: reward 3.9 → 13.8, robot balances for full episodes
-- Robot does NOT yet walk — needs 10-100M+ GPU steps for velocity reward to dominate
-- Stance config: upright posture (thigh=0.15, calf=-0.3), torso ~17cm above floor
+This guide reflects current code assumptions after curriculum, reward, termination, and verifier updates.
 
-## Setup on Linux (NVIDIA GPU)
+## Quick Start
 
 ```bash
-# 1. Clone and enter the project
-git clone git@github.com:rafaelcaricio/caramelo_robot.git
-cd caramelo_robot
-
-# 2. Create Python 3.12 venv (MuJoCo doesn't support 3.13t)
-python3.12 -m venv .venv
-source .venv/bin/activate
-
-# 3. Install JAX with CUDA support (check https://jax.readthedocs.io for latest)
-pip install jax[cuda12]
-
-# 4. Install remaining dependencies
-pip install mujoco mujoco-mjx brax ml-collections tensorboardX
-
-# 5. Verify GPU is detected
-python -c "import jax; print(jax.devices())"
-# Should show: [CudaDevice(id=0)]
+cd /Users/rafaelcaricio/development/JaQ_robotdog/robot_model/QuadrupedRL
+source /Users/rafaelcaricio/development/JaQ_robotdog/.venv/bin/activate
 ```
 
-## Run Training
+Production hardware baseline: NVIDIA RTX 4060 (commands below are tuned around this profile).
+
+### 1. Flat baseline (staged training)
 
 ```bash
-cd robot_model/QuadrupedRL
-
-# Full GPU training (target: 100M steps, ~2048 parallel envs)
 PYTHONPATH=./ PYTHONUNBUFFERED=1 python mjx/train_mjx.py \
-  --num-envs 2048 \
-  --num-timesteps 100000000 \
-  --episode-length 1000 \
-  --batch-size 1024 \
-  --unroll-length 20 \
-  --num-minibatches 32 \
-  --num-updates-per-batch 4 \
-  --num-evals 50 \
-  --normalize-observations \
-  --run-name jaq_gpu_v1
-
-# Monitor with TensorBoard
-tensorboard --logdir runs_mjx/
+  --env direct \
+  --terrain flat \
+  --num-envs 512 \
+  --num-timesteps 30000000 \
+  --learning-rate 1e-4 \
+  --entropy-cost 0.008 \
+  --stage2-timesteps 30000000 \
+  --stage2-learning-rate 5e-5 \
+  --stage2-entropy-cost 0.003 \
+  --curriculum-steps 4000 \
+  --run-name v17_flat_staged
 ```
 
-### Scaling Notes
-
-- Start with `--num-envs 512` to verify GPU memory fits, then scale to 2048
-- `--normalize-observations` is recommended for GPU (JIT compile is ~60s on GPU vs 10+ min on CPU)
-- `--batch-size` should be `num-envs * unroll-length / num-minibatches` or close to it
-- Expected GPU SPS: 50,000-200,000+ (vs 813 on CPU)
-- 100M steps at 100K SPS ≈ 17 minutes
-
-### Hyperparameter Tuning
-
-If the robot learns to stand but not walk after 10M+ steps, try:
-- Increase velocity reward weight (currently 0.35) in `robot_model/QuadrupedRL/mjx/jaq_env.py` REWARD_WEIGHTS
-- Decrease alive reward weight (currently 0.10) to stop rewarding passive standing
-- Increase `--entropy-cost` (currently 0.01) to encourage exploration
-- Try `--learning-rate 1e-4` for more stable late-stage learning
-
-## Evaluate
+### 2. Wave fine-tune from flat checkpoint
 
 ```bash
-# Headless evaluation (stats only)
-PYTHONPATH=./ python mjx/evaluate_mjx.py \
-  --checkpoint checkpoints_mjx/jaq_gpu_v1/final_model \
-  --episodes 10 --max-steps 1000
-
-# With viewer (if display available)
-PYTHONPATH=./ python mjx/evaluate_mjx.py \
-  --checkpoint checkpoints_mjx/jaq_gpu_v1/final_model \
-  --viewer
-
-# Test specific velocity command
-PYTHONPATH=./ python mjx/evaluate_mjx.py \
-  --checkpoint checkpoints_mjx/jaq_gpu_v1/final_model \
-  --cmd 0.3 0.0 0.0 --viewer
+PYTHONPATH=./ PYTHONUNBUFFERED=1 python mjx/train_mjx.py \
+  --env direct \
+  --terrain wave \
+  --terrain-scale 0.03 \
+  --num-envs 512 \
+  --num-timesteps 20000000 \
+  --learning-rate 1e-4 \
+  --entropy-cost 0.008 \
+  --stage2-timesteps 20000000 \
+  --stage2-learning-rate 5e-5 \
+  --stage2-entropy-cost 0.003 \
+  --curriculum-steps 4000 \
+  --restore checkpoints_mjx/<flat_run>/final_model \
+  --run-name v17_wave_staged
 ```
 
-## Architecture Overview
+### 3. Verify behavior
 
-```
-Policy (JAX/Flax, 60-dim → 256 → 256 → 12-dim)
-    ↓ 12 CPG parameters (freq offsets, strides, step heights)
-CPG Module (pure JAX, inside env.step)
-    ↓ 12 joint angle targets
-MJX Physics (GPU, N parallel envs)
-    ↓ sensor data
-Observation (60-dim actor / 107-dim critic) + 6-term Reward
-    ↓
-Brax PPO (asymmetric actor-critic)
+```bash
+# Flat defaults: min-survival-ratio=1.0
+jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model --episodes 10
+
+# Terrain defaults: min-survival-ratio=0.7
+jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model \
+  --terrain wave --terrain-scale 0.03 --episodes 10
 ```
 
-### Key Files
+Strict legacy profile:
 
-| File | Purpose |
-|------|---------|
-| `robot_model/QuadrupedRL/mjx/jaq_env.py` | Brax PipelineEnv: obs, reward, reset, step, CPG integration |
-| `robot_model/QuadrupedRL/mjx/cpg_jax.py` | Pure JAX CPG oscillator + trajectory (JIT-compatible) |
-| `robot_model/QuadrupedRL/mjx/train_mjx.py` | Brax PPO training entry point |
-| `robot_model/QuadrupedRL/mjx/evaluate_mjx.py` | Headless stats + MuJoCo viewer evaluation |
-| `robot_model/QuadrupedRL/mjx/xmls/jaq_mjx.xml` | MJX robot model (primitive collision geoms) |
-| `robot_model/QuadrupedRL/mjx/xmls/scene_mjx.xml` | Scene: robot + floor + sensors |
+```bash
+jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model \
+  --episodes 10 --min-survival-ratio 1.0 --circle-radius-max 1.0
+```
 
-### Reward Terms (in robot_model/QuadrupedRL/mjx/jaq_env.py)
+## Current Assumptions
 
-| Term | Weight | What It Rewards |
-|------|--------|-----------------|
-| velocity | 0.35 | Tracking commanded linear velocity |
-| yaw_rate | 0.20 | Tracking commanded yaw rate |
-| orientation | 0.15 | Staying upright (low roll/pitch) |
-| energy | 0.10 | Low actuator torques |
-| foot_slip | 0.10 | Feet not sliding during ground contact |
-| alive | 0.10 | Not falling over |
+### Policy and observations
 
-Global coefficient: 0.05 (multiplies total reward)
+- Actor obs: 48 dims
+- Critic obs: 95 dims (privileged)
+- Network: `(512, 256, 128)` ELU for both actor and critic
+- `--normalize-observations` must match between training and evaluation
 
-### Observation Space
+### Reward structure
 
-- **Actor (60-dim)**: cmd(3), projected_gravity(3), gyro(3), velocimeter(3), joint_pos_error(12), joint_vel(12), last_action(12), sin/cos(phases)(8), frequencies(4)
-- **Critic (107-dim)**: actor_obs(60) + foot_contacts(4) + foot_forces(12) + height(1) + foot_positions(12) + base_linvel(3) + roll_pitch(2) + torso_contact(1) + torques(12)
+- Positive rewards are not multiplied by `dt`
+- Penalties are multiplied by `dt`
+- Includes explicit cross-track penalty (`cross_track_vel`) to reduce lateral drift
 
-## Known Quirks
+### Curriculum and randomization
 
-1. **framequat sensor is wrong**: The `body_quat` framequat sensor returns a 90-deg rotated quaternion (CAD export artifact). Code uses `pipeline_state.q[3:7]` (freejoint quat) instead.
+- Command range ramps from `cmd_curriculum_min_scale` to full range over `curriculum_steps`
+- Action delay ramps to `max_action_delay` (0..2 supported)
+- Perturbation force ramps to `perturb_max_force`
+- Default stop command probability is `0.05`
 
-2. **MJX contact buffer**: Pre-allocated with ALL potential pairs. Filter by `contact.dist < 0` for actual contacts. Without this filter, torso always reads as "in contact".
+### Termination
 
-3. **healthy_z_range is (-0.2, 0.35)**: Robot spawns at q[2]=0.25 and settles to ~-0.038. The range must accommodate the initial drop.
+- Roll/pitch thresholds configurable via `--max-roll-deg`, `--max-pitch-deg`
+- Terrain defaults in training script are 40/40 degrees; flat defaults are 30/30
+- Torso contact uses grace window (`--torso-contact-grace-steps`, default `3`)
 
-4. **mujoco-playground**: NOT available as pip package. We use Brax's `PipelineEnv` directly.
+### LR scheduling
 
-## After Training
+- `--lr-schedule linear` is not supported in this path (Brax PPO logging issue)
+- Use staged training (`--stage2-*`) for effective LR/entropy decay
 
-Once a good policy is trained (robot walks forward on command):
-1. Export the checkpoint
-2. Copy to macOS for viewer rendering: `evaluate_mjx.py --checkpoint PATH --viewer`
-3. Next milestone: sim-to-real transfer to the physical JaQ robot via the robot-firmware
+## Key Direct-Env Knobs
+
+Training flags added in `mjx/train_mjx.py`:
+
+- Curriculum:
+  - `--curriculum-steps`
+  - `--cmd-curriculum-min-scale`
+  - `--perturb-curriculum-min-scale`
+- Commands and perturbations:
+  - `--stop-probability`
+  - `--cmd-resample-time`
+  - `--max-action-delay`
+  - `--perturb-max-force`
+- Termination:
+  - `--max-roll-deg`
+  - `--max-pitch-deg`
+  - `--torso-contact-grace-steps`
+- Staged fine-tune:
+  - `--stage2-timesteps`
+  - `--stage2-learning-rate`
+  - `--stage2-entropy-cost`
+
+## Verifier Defaults and Meaning
+
+`mjx/verify_policy.py` now uses:
+
+- `min_survival_ratio`: default `1.0` on flat, `0.7` on non-flat terrain
+- `circle_radius_max`: default `1.1`
+- `stand_stability_threshold`: default `0.05`
+- NaN-safe metric handling for non-turning episodes
+- Fixed-command evaluation that updates obs after forcing command
+- Stand stability metric based on centered position jitter (not raw XY spread)
+
+## Troubleshooting
+
+### Strong forward speed but poor straightness
+
+- Increase cross-track penalty weight in `mjx/jaq_direct_env.py` (`REWARD_WEIGHTS['cross_track_vel']`)
+- Lower perturbation strength or lengthen curriculum
+
+### Terrain survival poor despite good motion metrics
+
+- Increase `--torso-contact-grace-steps`
+- Increase `--max-roll-deg`/`--max-pitch-deg` modestly
+- Reduce `--perturb-max-force` for early terrain runs
+
+### Evaluation appears static or weak
+
+- Check `--normalize-observations` matches training exactly
+
+## Key Files
+
+- `robot_model/QuadrupedRL/mjx/jaq_direct_env.py`: direct env, rewards, curriculum, termination
+- `robot_model/QuadrupedRL/mjx/train_mjx.py`: PPO training entrypoint and staged training
+- `robot_model/QuadrupedRL/mjx/verify_policy.py`: behavioral verifier and thresholds
+- `robot_model/QuadrupedRL/mjx/evaluate_mjx.py`: headless/viewer evaluation
+- `robot_model/QuadrupedRL/mjx/policy_utils.py`: inference construction and normalization path

@@ -13,7 +13,7 @@ JaQ is a robotic quadruped dog with 12 Feetech SCS225-C006 servos (3 per leg x 4
 JaQ_robotdog/
 ├── control_app/        # Tauri v2 control app (Rust + React/TypeScript)
 ├── robot_model/        # MuJoCo simulation, gaits, and IK
-│   └── QuadrupedRL/    # Reinforcement learning (CPG + PPO)
+│   └── QuadrupedRL/    # Reinforcement learning (MJX direct PPO + legacy CPG)
 ├── robot-firmware/     # Embedded Rust firmware (scaffold)
 ├── DesktopApp/         # Legacy C++ desktop app (FLTK)
 ├── CADFiles/           # 3D printable STL files and FreeCAD source
@@ -84,23 +84,32 @@ macOS requires `mjpython` for Apple Silicon GUI rendering.
 
 ## Reinforcement Learning
 
-CPG-based locomotion training using PPO. A Central Pattern Generator (CPG) with 4 coupled phase oscillators produces rhythmic joint targets, while the RL policy learns CPG parameters (frequency offsets, stride amplitudes, step heights) to track velocity commands.
+The active training stack for JaQ is the MJX direct-policy pipeline in
+`robot_model/QuadrupedRL/mjx/` (Brax PPO + MuJoCo MJX).
+Production training currently runs on NVIDIA RTX 4060 hardware.
 
-### Setup
+Primary docs for training scientists and engineers:
+- `robot_model/QuadrupedRL/docs/MJX_TRAINING_PLAYBOOK.md` (full experiment playbook)
+- `WORK.md` (quick operational guide)
+- `robot_model/QuadrupedRL/README.md` (pipeline details and commands)
+
+The CPG pipeline remains available as a legacy baseline.
+
+### Legacy CPG Setup
 
 ```bash
 source .venv/bin/activate
 pip install torch gymnasium pyyaml tensorboard
 ```
 
-### Training
+### Legacy CPG Training
 
 ```bash
 cd robot_model/QuadrupedRL
 PYTHONPATH=./ python train_cpg.py --config configs/jaq_cpg_flat.yaml --run-name jaq_v1
 ```
 
-### Evaluation
+### Legacy CPG Evaluation
 
 ```bash
 # Headless (reward stats)
@@ -200,7 +209,7 @@ cmake . && make
 
 - **Control App**: Full 12-servo control with React UI
 - **MuJoCo Simulation**: IK trot gait with yaw+lateral PID heading controller (2.0% drift), interactive walking controller with PID-based steering and trot/walk/pace gaits
-- **Reinforcement Learning**: CPG + PPO pipeline complete (train, evaluate, visualize). Ready for training runs.
+- **Reinforcement Learning**: MJX direct-policy pipeline is active for training, with staged flat->wave workflow and 10-test behavioral verification. Legacy CPG pipeline remains for baseline experiments.
 - **Robot Firmware**: Scaffold only
 - **Next milestone**: Train locomotion policy, sim-to-real transfer
 

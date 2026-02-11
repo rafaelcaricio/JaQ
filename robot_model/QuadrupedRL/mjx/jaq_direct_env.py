@@ -21,6 +21,7 @@ REWARD_WEIGHTS = {
     'foot_air_time': 1.0,
     'foot_clearance': 0.3,
     # --- Penalty terms (WITH dt multiplication) ---
+    'cross_track_vel': -1.0,
     'orientation': -5.0,       # penalty-only (Rudin convention)
     'base_height': -2.0,
     'feet_stuck_penalty': -2.0,
@@ -59,10 +60,16 @@ class JaqDirectEnv(PipelineEnv):
         cmd_vx_range: Tuple[float, float] = (-0.3, 0.5),
         cmd_vy_range: Tuple[float, float] = (-0.2, 0.2),
         cmd_yaw_range: Tuple[float, float] = (-0.5, 0.5),
-        stop_probability: float = 0.1,
+        stop_probability: float = 0.05,
         cmd_resample_time: float = 4.0,
         max_roll: float = 0.5236,   # 30 degrees
         max_pitch: float = 0.5236,  # 30 degrees
+        torso_contact_grace_steps: int = 3,
+        curriculum_steps: int = 0,
+        cmd_curriculum_min_scale: float = 0.35,
+        perturb_curriculum_min_scale: float = 0.2,
+        max_action_delay: int = 2,
+        perturb_max_force: float = 3.0,
         terrain: str = 'flat',
         terrain_scale: float = 0.03,
         terrain_seed: int = 0,
@@ -107,6 +114,16 @@ class JaqDirectEnv(PipelineEnv):
         self._cmd_resample_time = cmd_resample_time
         self._max_roll = max_roll
         self._max_pitch = max_pitch
+        self._torso_contact_grace_steps = max(0, int(torso_contact_grace_steps))
+        self._curriculum_steps = max(0, int(curriculum_steps))
+        self._cmd_curriculum_min_scale = float(
+            min(1.0, max(0.0, cmd_curriculum_min_scale))
+        )
+        self._perturb_curriculum_min_scale = float(
+            min(1.0, max(0.0, perturb_curriculum_min_scale))
+        )
+        self._max_action_delay = max(0, min(int(max_action_delay), 2))
+        self._perturb_max_force = float(max(0.0, perturb_max_force))
 
         self._floor_geom_id = mujoco.mj_name2id(
             mj_model, mujoco.mjtObj.mjOBJ_GEOM, 'floor'
@@ -138,7 +155,7 @@ class JaqDirectEnv(PipelineEnv):
         self._target_height = float(self._init_q[2])
 
     def reset(self, rng: jax.Array) -> State:
-        rng, rng_cmd, rng_q, rng_qd, rng_delay, rng_obs = jax.random.split(rng, 6)
+        rng, rng_cmd, rng_q, rng_qd, rng_obs = jax.random.split(rng, 5)
 
         # Initial state randomization: add noise to joint positions and velocities
         q = self._init_q.at[7:].add(
@@ -149,10 +166,10 @@ class JaqDirectEnv(PipelineEnv):
         )
         pipeline_state = self.pipeline_init(q, qd)
 
-        cmd = self._sample_command(rng_cmd)
+        cmd = self._sample_command(
+            rng_cmd, difficulty=self._curriculum_progress(jnp.array(0))
+        )
 
-        # Action delay: random 1-3 timestep delay per episode
-        action_delay = jax.random.randint(rng_delay, (), 0, 3)  # 0, 1, or 2
         action_history = jnp.zeros((3, 12))  # ring buffer of size 3
 
         info = {
@@ -164,7 +181,8 @@ class JaqDirectEnv(PipelineEnv):
             'foot_ground_time': jnp.zeros(4),
             'foot_contacts': jnp.zeros(4),
             'action_history': action_history,
-            'action_delay': action_delay,
+            'action_delay': jnp.array(0, dtype=jnp.int32),
+            'torso_contact_steps': jnp.array(0, dtype=jnp.int32),
             'perturbation_start': jnp.array(0),  # step when current perturbation started
             'perturbation_force': jnp.zeros(3),     # current perturbation force (xyz)
             'perturbation_duration': jnp.array(0),   # how many steps this perturbation lasts
@@ -185,27 +203,35 @@ class JaqDirectEnv(PipelineEnv):
         action = jnp.clip(action, -1.0, 1.0)
         info = state.info
         step_count = info['step_count'] + 1
+        difficulty = self._curriculum_progress(step_count)
+
+        rng, rng_cmd, rng_delay, rng_perturb_start, rng_perturb_force, rng_perturb_dur, rng_perturb_int, rng_obs = (
+            jax.random.split(info['rng'], 8)
+        )
 
         # --- Action delay ---
         # Shift history buffer: [0] is oldest, [2] is newest
         action_history = info['action_history']
         action_history = jnp.roll(action_history, -1, axis=0)
         action_history = action_history.at[2].set(action)
-        # Select delayed action: delay=0 → index 2 (current), delay=1 → index 1, delay=2 → index 0
-        delayed_action = action_history[2 - info['action_delay']]
+        dynamic_max_delay = jnp.floor(difficulty * self._max_action_delay).astype(jnp.int32)
+        delay_steps = jax.random.randint(rng_delay, (), 0, dynamic_max_delay + 1)
+        # delay=0 -> index 2 (current), delay=1 -> index 1, delay=2 -> index 0
+        delayed_action = action_history[2 - delay_steps]
 
         joint_targets = delayed_action * ACTION_SCALE + self._default_joint_angles
 
         # --- External force perturbation ---
-        rng, rng_cmd, rng_perturb_start, rng_perturb_force, rng_perturb_dur, rng_perturb_int, rng_obs = (
-            jax.random.split(info['rng'], 7)
-        )
-
         # Check if we should start a new perturbation (jittered interval ~80-120 steps)
         steps_since_perturb = step_count - info['perturbation_start']
         should_start_perturb = steps_since_perturb > info['perturbation_interval']
         perturb_angle = jax.random.uniform(rng_perturb_force, (), minval=0.0, maxval=2.0 * jnp.pi)
-        perturb_mag = jax.random.uniform(rng_perturb_start, (), minval=0.0, maxval=3.0)
+        perturb_scale = (
+            self._perturb_curriculum_min_scale
+            + (1.0 - self._perturb_curriculum_min_scale) * difficulty
+        )
+        perturb_mag_max = self._perturb_max_force * perturb_scale
+        perturb_mag = jax.random.uniform(rng_perturb_start, (), minval=0.0, maxval=perturb_mag_max)
         new_force = perturb_mag * jnp.array([jnp.cos(perturb_angle), jnp.sin(perturb_angle), 0.0])
         new_duration = jax.random.randint(rng_perturb_dur, (), 5, 16)  # 5-15 steps
         new_interval = jax.random.randint(rng_perturb_int, (), 80, 121)  # 80-120 steps
@@ -236,10 +262,14 @@ class JaqDirectEnv(PipelineEnv):
         foot_ground_time = jnp.where(
             foot_contacts < 0.5, 0.0, info['foot_ground_time'] + self.dt
         )
+        torso_contact = self._get_torso_contact(pipeline_state) > 0.5
+        torso_contact_steps = jnp.where(
+            torso_contact, info['torso_contact_steps'] + 1, 0
+        ).astype(jnp.int32)
 
         sim_time = step_count * self.dt
 
-        new_cmd = self._sample_command(rng_cmd)
+        new_cmd = self._sample_command(rng_cmd, difficulty=difficulty)
         should_resample = sim_time >= info['cmd_time'] + self._cmd_resample_time
         cmd = jnp.where(should_resample, new_cmd, info['cmd'])
         cmd_time = jnp.where(should_resample, sim_time, info['cmd_time'])
@@ -254,6 +284,8 @@ class JaqDirectEnv(PipelineEnv):
             foot_ground_time=foot_ground_time,
             foot_contacts=foot_contacts,
             action_history=action_history,
+            action_delay=delay_steps,
+            torso_contact_steps=torso_contact_steps,
             perturbation_start=perturbation_start,
             perturbation_force=perturbation_force,
             perturbation_duration=perturbation_duration,
@@ -266,7 +298,7 @@ class JaqDirectEnv(PipelineEnv):
         reward, reward_details = self._compute_reward(
             pipeline_state, state.pipeline_state, info, state.info
         )
-        done = self._compute_done(pipeline_state)
+        done = self._compute_done(pipeline_state, torso_contact_steps)
 
         state.metrics.update(**reward_details, total_reward=reward)
 
@@ -384,6 +416,11 @@ class JaqDirectEnv(PipelineEnv):
         vel_match = jnp.clip(vel_along_cmd / jnp.maximum(cmd_speed, 1e-6), -0.5, 1.0)
         details['cmd_vel_bonus'] = jnp.where(is_zero_cmd, 0.0, vel_match)
 
+        # --- Cross-track velocity penalty (reduces drift perpendicular to command) ---
+        cross_dir = jnp.array([-cmd_dir[1], cmd_dir[0]])
+        vel_cross = jnp.dot(lin_vel_xy, cross_dir)
+        details['cross_track_vel'] = jnp.where(is_zero_cmd, 0.0, vel_cross ** 2) * dt
+
         # --- Standing still (only active when cmd ≈ 0) ---
         body_velocity = jnp.sqrt(jnp.sum(velocimeter[:2] ** 2) + gyro[2] ** 2)
         joint_pose_error = jnp.sum((joint_pos - self._default_joint_angles) ** 2)
@@ -470,28 +507,46 @@ class JaqDirectEnv(PipelineEnv):
         )
         return total, details
 
-    def _compute_done(self, pipeline_state):
+    def _compute_done(self, pipeline_state, torso_contact_steps):
         rpy = _quat_to_rpy(pipeline_state.q[3:7])
 
         too_tilted_roll = jnp.abs(rpy[0]) > self._max_roll
         too_tilted_pitch = jnp.abs(rpy[1]) > self._max_pitch
-        torso_touch = self._get_torso_contact(pipeline_state) > 0.5
+        torso_touch_persistent = torso_contact_steps > self._torso_contact_grace_steps
 
         return jnp.where(
-            too_tilted_roll | too_tilted_pitch | torso_touch, 1.0, 0.0
+            too_tilted_roll | too_tilted_pitch | torso_touch_persistent, 1.0, 0.0
         )
 
-    def _sample_command(self, rng):
+    def _curriculum_progress(self, step_count):
+        if self._curriculum_steps <= 0:
+            return jnp.array(1.0, dtype=jnp.float32)
+        return jnp.clip(
+            step_count.astype(jnp.float32) / float(self._curriculum_steps), 0.0, 1.0
+        )
+
+    def _sample_command(self, rng, difficulty=1.0):
+        difficulty = jnp.asarray(difficulty, dtype=jnp.float32)
+        cmd_scale = (
+            self._cmd_curriculum_min_scale
+            + (1.0 - self._cmd_curriculum_min_scale) * difficulty
+        )
         rng_stop, rng_vx, rng_vy, rng_yaw = jax.random.split(rng, 4)
         is_stop = jax.random.uniform(rng_stop) < self._stop_probability
         vx = jax.random.uniform(
-            rng_vx, minval=self._cmd_vx_range[0], maxval=self._cmd_vx_range[1]
+            rng_vx,
+            minval=self._cmd_vx_range[0] * cmd_scale,
+            maxval=self._cmd_vx_range[1] * cmd_scale,
         )
         vy = jax.random.uniform(
-            rng_vy, minval=self._cmd_vy_range[0], maxval=self._cmd_vy_range[1]
+            rng_vy,
+            minval=self._cmd_vy_range[0] * cmd_scale,
+            maxval=self._cmd_vy_range[1] * cmd_scale,
         )
         yaw = jax.random.uniform(
-            rng_yaw, minval=self._cmd_yaw_range[0], maxval=self._cmd_yaw_range[1]
+            rng_yaw,
+            minval=self._cmd_yaw_range[0] * cmd_scale,
+            maxval=self._cmd_yaw_range[1] * cmd_scale,
         )
         cmd = jnp.array([vx, vy, yaw])
         stop_cmd = jnp.array([0.0, 0.0, 0.0])
