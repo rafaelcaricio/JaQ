@@ -11,7 +11,11 @@ Controller mapping:
 Requires: pip install pygame
 """
 import argparse
+import ctypes
+import ctypes.util
 import os
+import platform
+import sys
 import time
 
 import jax
@@ -31,6 +35,43 @@ except ImportError:
     )
 
 from mjx.policy_utils import make_policy
+
+_sdl2 = None
+
+
+def _find_sdl2():
+    path = ctypes.util.find_library("SDL2")
+    if path:
+        return ctypes.CDLL(path)
+    pygame_dir = os.path.dirname(pygame.__file__)
+    for candidate in [
+        os.path.join(pygame_dir, ".dylibs", "libSDL2-2.0.0.dylib"),
+        os.path.join(pygame_dir, ".dylibs", "libSDL2.dylib"),
+    ]:
+        if os.path.isfile(candidate):
+            return ctypes.CDLL(candidate)
+    return None
+
+
+def _init_gamepad():
+    global _sdl2
+    if platform.system() == "Darwin":
+        pygame.joystick.init()
+        _sdl2 = _find_sdl2()
+        if _sdl2 is None:
+            raise SystemExit(
+                "Could not find SDL2 library for joystick input on macOS."
+            )
+    else:
+        pygame.init()
+        pygame.joystick.init()
+
+
+def _pump_gamepad():
+    if _sdl2 is not None:
+        _sdl2.SDL_JoystickUpdate()
+    else:
+        pygame.event.pump()
 
 
 def deadzone(value, threshold=0.08):
@@ -65,16 +106,31 @@ def run_teleop(args):
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
 
-    scene_xml = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)),
-        '..', 'scene.xml'
-    )
-    mj_model_vis = mujoco.MjModel.from_xml_path(scene_xml)
+    model_dir = os.path.join(os.path.dirname(__file__), '..', '..')
+    if args.terrain == 'flat':
+        vis_xml = os.path.join(model_dir, 'scene.xml')
+    else:
+        vis_xml = os.path.join(model_dir, 'scene_terrain.xml')
+    mj_model_vis = mujoco.MjModel.from_xml_path(vis_xml)
+    if args.terrain != 'flat':
+        from mjx.terrain import (
+            apply_terrain_to_model,
+            generate_perlin_terrain,
+            generate_wave_terrain,
+        )
+        nrow = mj_model_vis.hfield_nrow[0]
+        ncol = mj_model_vis.hfield_ncol[0]
+        mj_model_vis.hfield_size[0][2] = args.terrain_scale
+        if args.terrain == 'wave':
+            data = generate_wave_terrain(nrow, ncol)
+        elif args.terrain == 'perlin':
+            data = generate_perlin_terrain(nrow, ncol, seed=args.seed)
+        else:
+            raise ValueError(f"Unknown terrain type: {args.terrain}")
+        apply_terrain_to_model(mj_model_vis, data)
     mj_data_vis = mujoco.MjData(mj_model_vis)
 
-    # Init pygame for joystick
-    pygame.init()
-    pygame.joystick.init()
+    _init_gamepad()
 
     if pygame.joystick.get_count() == 0:
         raise SystemExit(
@@ -115,8 +171,7 @@ def run_teleop(args):
         while viewer.is_running():
             step_start = time.time()
 
-            # Process pygame events
-            pygame.event.pump()
+            _pump_gamepad()
 
             # Read gamepad axes
             # PS5 DualSense on Linux/SDL2: axes 0,1=left stick, 2=L2, 3,4=right stick, 5=R2
@@ -214,7 +269,23 @@ def parse_args():
     return parser.parse_args()
 
 
+def ensure_mjpython():
+    if platform.system() != "Darwin":
+        return
+    if os.environ.get("_MJPYTHON"):
+        return
+    mjpython = os.path.join(os.path.dirname(sys.executable), "mjpython")
+    if not os.path.isfile(mjpython):
+        raise SystemExit(
+            "MuJoCo viewer on macOS requires mjpython but it was not found.\n"
+            "Ensure mujoco is installed: uv pip install mujoco"
+        )
+    os.environ["_MJPYTHON"] = "1"
+    os.execv(mjpython, [mjpython] + sys.argv)
+
+
 def main():
+    ensure_mjpython()
     args = parse_args()
 
     env_label = "Direct Joint Control" if args.env == "direct" else "CPG Locomotion"

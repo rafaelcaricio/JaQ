@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
 import os
+import platform
+import sys
 import time
 
 import jax
@@ -102,11 +104,28 @@ def run_viewer(args):
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
 
-    scene_xml = os.path.join(
-        os.path.dirname(os.path.dirname(__file__)),
-        '..', 'scene.xml'
-    )
-    mj_model_vis = mujoco.MjModel.from_xml_path(scene_xml)
+    model_dir = os.path.join(os.path.dirname(__file__), '..', '..')
+    if args.terrain == 'flat':
+        vis_xml = os.path.join(model_dir, 'scene.xml')
+    else:
+        vis_xml = os.path.join(model_dir, 'scene_terrain.xml')
+    mj_model_vis = mujoco.MjModel.from_xml_path(vis_xml)
+    if args.terrain != 'flat':
+        from mjx.terrain import (
+            apply_terrain_to_model,
+            generate_perlin_terrain,
+            generate_wave_terrain,
+        )
+        nrow = mj_model_vis.hfield_nrow[0]
+        ncol = mj_model_vis.hfield_ncol[0]
+        mj_model_vis.hfield_size[0][2] = args.terrain_scale
+        if args.terrain == 'wave':
+            data = generate_wave_terrain(nrow, ncol)
+        elif args.terrain == 'perlin':
+            data = generate_perlin_terrain(nrow, ncol, seed=args.seed)
+        else:
+            raise ValueError(f"Unknown terrain type: {args.terrain}")
+        apply_terrain_to_model(mj_model_vis, data)
     mj_data_vis = mujoco.MjData(mj_model_vis)
 
     rng = jax.random.PRNGKey(args.seed)
@@ -187,8 +206,26 @@ def parse_args():
     return parser.parse_args()
 
 
+def ensure_mjpython():
+    if platform.system() != "Darwin":
+        return
+    if os.environ.get("_MJPYTHON"):
+        return
+    mjpython = os.path.join(os.path.dirname(sys.executable), "mjpython")
+    if not os.path.isfile(mjpython):
+        raise SystemExit(
+            "MuJoCo viewer on macOS requires mjpython but it was not found.\n"
+            "Ensure mujoco is installed: uv pip install mujoco"
+        )
+    os.environ["_MJPYTHON"] = "1"
+    os.execv(mjpython, [mjpython] + sys.argv)
+
+
 def main():
     args = parse_args()
+
+    if args.viewer:
+        ensure_mjpython()
 
     env_label = "Direct Joint Control" if args.env == "direct" else "CPG Locomotion"
     print(f"JaQ MJX Evaluation — {env_label}")

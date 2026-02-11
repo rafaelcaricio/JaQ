@@ -77,20 +77,62 @@ def build_scenarios() -> List[TestScenario]:
             ],
         ),
         TestScenario(
-            name="turn_left",
+            name="turn_left_in_place",
             cmd=(0.0, 0.0, 0.4),
             criteria_builders=[
-                lambda m: Criterion("yaw_change", ">", 1.5, m["avg_yaw_change"]),  # must be positive
+                lambda m: Criterion("yaw_change", ">", 1.5, m["avg_yaw_change"]),
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
                 lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
             ],
         ),
         TestScenario(
-            name="turn_right",
+            name="turn_right_in_place",
             cmd=(0.0, 0.0, -0.4),
             criteria_builders=[
-                lambda m: Criterion("yaw_change", "<", -1.5, m["avg_yaw_change"]),  # must be negative
+                lambda m: Criterion("yaw_change", "<", -1.5, m["avg_yaw_change"]),
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
+                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+            ],
+        ),
+        # Circular arc tests: forward/backward + turn → RC-car style circle ~0.5m radius
+        # radius = |vx| / |yaw_rate| = 0.25 / 0.5 = 0.5m
+        TestScenario(
+            name="circle_forward_left",
+            cmd=(0.25, 0.0, 0.5),
+            criteria_builders=[
+                lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["avg_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+            ],
+        ),
+        TestScenario(
+            name="circle_forward_right",
+            cmd=(0.25, 0.0, -0.5),
+            criteria_builders=[
+                lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["avg_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+            ],
+        ),
+        TestScenario(
+            name="circle_backward_left",
+            cmd=(-0.25, 0.0, 0.5),
+            criteria_builders=[
+                lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["avg_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
+                lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
+            ],
+        ),
+        TestScenario(
+            name="circle_backward_right",
+            cmd=(-0.25, 0.0, -0.5),
+            criteria_builders=[
+                lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["avg_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", 1.0, m["avg_turn_radius"]),
                 lambda m: Criterion("survival", "=", 1000, m["avg_survival"]),
             ],
         ),
@@ -134,7 +176,6 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
         rng, act_rng = jax.random.split(rng)
         action, _ = jit_inference(state.obs, act_rng)
         state = jit_step(state, action)
-        # Re-inject command to prevent resampling
         state = state.replace(
             info={**state.info, "cmd": cmd_array, "cmd_time": jnp.array(1e10)}
         )
@@ -154,12 +195,17 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
     final_y = ys[-1]
     displacement = np.sqrt((final_x - xs[0]) ** 2 + (final_y - ys[0]) ** 2)
 
-    # Unwrap yaw for total change calculation
     yaw_arr = np.array(yaws)
     yaw_unwrapped = np.unwrap(yaw_arr)
     yaw_change = yaw_unwrapped[-1] - yaw_unwrapped[0]
 
-    # Position std over last 500 steps (stability metric)
+    xs_arr, ys_arr = np.array(xs), np.array(ys)
+    dx = np.diff(xs_arr)
+    dy = np.diff(ys_arr)
+    path_length = float(np.sum(np.sqrt(dx**2 + dy**2)))
+
+    turn_radius = path_length / abs(yaw_change) if abs(yaw_change) > 0.1 else float('inf')
+
     tail = min(500, len(xs))
     pos_xy_tail = np.column_stack([xs[-tail:], ys[-tail:]])
     pos_std = float(np.std(pos_xy_tail))
@@ -169,6 +215,8 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
         "final_y": final_y,
         "displacement": displacement,
         "yaw_change": yaw_change,
+        "path_length": path_length,
+        "turn_radius": turn_radius,
         "survival": steps,
         "pos_std": pos_std,
     }
@@ -241,6 +289,7 @@ def main():
         avg = scenario.results["metrics"]
         print(f"  avg_final_x={avg['avg_final_x']:.3f} avg_final_y={avg['avg_final_y']:.3f} "
               f"avg_displacement={avg['avg_displacement']:.3f} avg_yaw_change={avg['avg_yaw_change']:.3f} "
+              f"avg_path_length={avg['avg_path_length']:.3f} avg_turn_radius={avg['avg_turn_radius']:.3f} "
               f"avg_survival={avg['avg_survival']:.0f} avg_pos_std={avg['avg_pos_std']:.4f}", flush=True)
 
         for criterion in scenario.results["criteria"]:

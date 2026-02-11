@@ -29,6 +29,7 @@ jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model            
 jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model --viewer   # MuJoCo viewer
 jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model --terrain wave  # terrain eval
 jaq-teleop --env direct --checkpoint checkpoints_mjx/<run>/final_model          # PS5 controller
+jaq-teleop --env direct --checkpoint checkpoints_mjx/<run>/final_model --terrain wave  # terrain teleop
 
 # Behavioral verification (always use --episodes 10)
 jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model --episodes 10
@@ -59,7 +60,7 @@ Onshape CAD export via `onshape-to-robot`. 12 revolute joints, position-controll
 
 **Terrain training**: Heightfield (hfield) support via MJX. Wave terrain (sinusoidal, 0.4m wavelength) and Perlin noise terrain. 200×200 grid, 5m half-extent. Two-phase pipeline: train flat 100M, then fine-tune on terrain with `--restore`. hfield XLA compilation ~162s (vs ~88s flat), SPS ~5600 (vs ~25000 flat).
 
-**Training results (v10 config, 100M steps)**: CMD_ANG_VEL_SCALE=1.0, angular tracking σ=0.10. Best seed: 4/6 behavioral tests (forward, turns, fast). Seed variance is significant — same config can give 1-4/6.
+**Training results (v10 config, 100M steps)**: CMD_ANG_VEL_SCALE=1.0, angular tracking σ=0.10. Best seed: 4/6 behavioral tests (forward, turns, fast). Seed variance is significant — same config can give 1-4/6. Verification suite now has 10 tests.
 
 ### Critical Quirks
 - `framequat` sensor rotated 90° — use `pipeline_state.q[3:7]` for roll/pitch/yaw
@@ -73,6 +74,6 @@ Protocol: SCServo v1 via `rustypot`, USB serial 1M baud, servo IDs 1-12.
 
 ## Current Status
 - **Control App**: Complete — 12-servo control with React UI
-- **RL Training**: Direct env v10 (Rudin-style rewards, tuned angular tracking). Flat terrain trained, terrain pipeline built (wave + Perlin hfield). Behavioral verification: 6 tests (forward, backward, turn L/R, stand still, fast).
+- **RL Training**: Direct env v10 (Rudin-style rewards, tuned angular tracking). Flat terrain trained, terrain pipeline built (wave + Perlin hfield). Behavioral verification: 10 tests (forward, backward, turn-in-place L/R, circle forward L/R, circle backward L/R, stand still, fast). Teleop supports terrain visualization (wave/perlin).
 - **Firmware**: Scaffold only
 - **Next**: Terrain fine-tuning, sim-to-real transfer
