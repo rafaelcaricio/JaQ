@@ -45,7 +45,7 @@ ACTION_SCALE = 0.25
 ANG_VEL_SCALE = 0.25
 ACCEL_SCALE = 0.1  # BNO055 accelerometer: ~10 m/s² at rest (gravity), normalize to ~1.0
 CMD_LIN_VEL_SCALE = 2.0
-CMD_ANG_VEL_SCALE = 0.25
+CMD_ANG_VEL_SCALE = 1.0
 JOINT_POS_SCALE = 1.0
 JOINT_VEL_SCALE = 0.05
 
@@ -352,7 +352,7 @@ class JaqDirectEnv(PipelineEnv):
 
         yaw_rate = gyro[2]
         ang_vel_error = (yaw_rate - cmd[2]) ** 2
-        details['tracking_ang_vel'] = jnp.exp(-ang_vel_error / 0.25)
+        details['tracking_ang_vel'] = jnp.exp(-ang_vel_error / 0.10)
 
         # --- Velocity-matching bonus (linear term, gradient at large errors) ---
         cmd_speed = jnp.linalg.norm(cmd_xy)
