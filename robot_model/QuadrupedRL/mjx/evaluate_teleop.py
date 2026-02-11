@@ -52,7 +52,10 @@ def run_teleop(args):
     from mjx.jaq_env import JaqCPGEnv
 
     if args.env == "direct":
-        env = JaqDirectEnv()
+        env = JaqDirectEnv(
+            terrain=args.terrain,
+            terrain_scale=args.terrain_scale,
+        )
     else:
         env = JaqCPGEnv()
 
@@ -203,6 +206,11 @@ def parse_args():
     parser.add_argument("--env", type=str, default="direct", choices=["cpg", "direct"],
                         help="Environment type (default: direct)")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--terrain", type=str, default="flat",
+                        choices=["flat", "wave", "perlin"],
+                        help="Terrain type (default: flat)")
+    parser.add_argument("--terrain-scale", type=float, default=0.03,
+                        help="Max terrain height in meters (default: 0.03)")
     return parser.parse_args()
 
 

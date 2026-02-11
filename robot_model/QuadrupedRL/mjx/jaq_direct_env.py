@@ -63,12 +63,35 @@ class JaqDirectEnv(PipelineEnv):
         cmd_resample_time: float = 4.0,
         max_roll: float = 0.5236,   # 30 degrees
         max_pitch: float = 0.5236,  # 30 degrees
+        terrain: str = 'flat',
+        terrain_scale: float = 0.03,
+        terrain_seed: int = 0,
         **kwargs,
     ):
-        xml_path = os.path.join(
-            os.path.dirname(__file__), 'xmls', 'scene_mjx.xml'
-        )
+        xml_dir = os.path.join(os.path.dirname(__file__), 'xmls')
+        if terrain == 'flat':
+            xml_path = os.path.join(xml_dir, 'scene_mjx.xml')
+        else:
+            xml_path = os.path.join(xml_dir, 'scene_mjx_terrain.xml')
         mj_model = mujoco.MjModel.from_xml_path(xml_path)
+
+        if terrain != 'flat':
+            from mjx.terrain import (
+                apply_terrain_to_model,
+                generate_perlin_terrain,
+                generate_wave_terrain,
+            )
+            nrow = mj_model.hfield_nrow[0]
+            ncol = mj_model.hfield_ncol[0]
+            # Set terrain height scale
+            mj_model.hfield_size[0][2] = terrain_scale
+            if terrain == 'wave':
+                data = generate_wave_terrain(nrow, ncol)
+            elif terrain == 'perlin':
+                data = generate_perlin_terrain(nrow, ncol, seed=terrain_seed)
+            else:
+                raise ValueError(f"Unknown terrain type: {terrain}")
+            apply_terrain_to_model(mj_model, data)
         sys = mjcf.load_model(mj_model)
 
         physics_steps_per_control = 10

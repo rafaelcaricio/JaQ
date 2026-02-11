@@ -18,7 +18,10 @@ def run_headless(args):
     reward_weights = DIRECT_REWARD_WEIGHTS if use_direct else CPG_REWARD_WEIGHTS
 
     if use_direct:
-        env = JaqDirectEnv()
+        env = JaqDirectEnv(
+            terrain=args.terrain,
+            terrain_scale=args.terrain_scale,
+        )
     else:
         env = JaqCPGEnv()
 
@@ -85,7 +88,10 @@ def run_viewer(args):
     import mujoco.viewer
 
     if args.env == "direct":
-        env = JaqDirectEnv()
+        env = JaqDirectEnv(
+            terrain=args.terrain,
+            terrain_scale=args.terrain_scale,
+        )
     else:
         env = JaqCPGEnv()
 
@@ -173,6 +179,11 @@ def parse_args():
                         help="Environment type: cpg (CPG locomotion) or direct (joint control)")
     parser.add_argument("--normalize-observations", action="store_true",
                         help="Use observation normalization (must match training)")
+    parser.add_argument("--terrain", type=str, default="flat",
+                        choices=["flat", "wave", "perlin"],
+                        help="Terrain type (default: flat)")
+    parser.add_argument("--terrain-scale", type=float, default=0.03,
+                        help="Max terrain height in meters (default: 0.03)")
     return parser.parse_args()
 
 

@@ -59,6 +59,13 @@ def parse_args():
                         help="Learning rate schedule: constant or linear decay")
     parser.add_argument("--env", type=str, default="cpg", choices=["cpg", "direct"],
                         help="Environment type: cpg (CPG locomotion) or direct (joint control)")
+    parser.add_argument("--terrain", type=str, default="flat",
+                        choices=["flat", "wave", "perlin"],
+                        help="Terrain type: flat (default), wave (sinusoidal), perlin (fractal noise)")
+    parser.add_argument("--terrain-scale", type=float, default=0.03,
+                        help="Max terrain height in meters (default: 0.03 = 3cm)")
+    parser.add_argument("--terrain-seed", type=int, default=0,
+                        help="Seed for terrain generation (perlin only)")
     return parser.parse_args()
 
 
@@ -93,12 +100,22 @@ def main():
     print(f"  Max grad norm:    {args.max_grad_norm}")
     print(f"  LR schedule:      {args.lr_schedule}")
     print(f"  Normalize obs:    {args.normalize_observations}")
+    if use_direct:
+        print(f"  Terrain:          {args.terrain}")
+        if args.terrain != 'flat':
+            print(f"  Terrain scale:    {args.terrain_scale}m")
+            if args.terrain == 'perlin':
+                print(f"  Terrain seed:     {args.terrain_seed}")
     print(f"  Log dir:          {log_path}")
     print(f"  Checkpoint dir:   {ckpt_path}")
     print()
 
     if use_direct:
-        env = JaqDirectEnv()
+        env = JaqDirectEnv(
+            terrain=args.terrain,
+            terrain_scale=args.terrain_scale,
+            terrain_seed=args.terrain_seed,
+        )
     else:
         env = JaqCPGEnv()
 
@@ -141,6 +158,13 @@ def main():
     else:
         learning_rate = args.learning_rate
 
+    # Load checkpoint params if restoring (our checkpoints are msgpack files,
+    # not orbax directories, so use restore_params instead of restore_checkpoint_path)
+    restore_params = None
+    if args.restore:
+        print(f"  Restoring from: {args.restore}", flush=True)
+        restore_params = brax_model.load_params(args.restore)
+
     train_fn = functools.partial(
         ppo.train,
         num_timesteps=args.num_timesteps,
@@ -161,7 +185,7 @@ def main():
         seed=args.seed,
         network_factory=network_factory,
         progress_fn=functools.partial(progress_fn, writer, time.time()),
-        restore_checkpoint_path=args.restore,
+        restore_params=restore_params,
     )
 
     print("Starting training...", flush=True)

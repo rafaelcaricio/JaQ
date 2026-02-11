@@ -205,14 +205,24 @@ def main():
     parser.add_argument("--seed", type=int, default=42, help="Base random seed (default: 42)")
     parser.add_argument("--normalize-observations", action="store_true",
                         help="Use observation normalization (must match training)")
+    parser.add_argument("--terrain", type=str, default="flat",
+                        choices=["flat", "wave", "perlin"],
+                        help="Terrain type (default: flat)")
+    parser.add_argument("--terrain-scale", type=float, default=0.03,
+                        help="Max terrain height in meters (default: 0.03)")
     args = parser.parse_args()
 
     print("=== JaQ Policy Verification ===", flush=True)
     print(f"Checkpoint: {args.checkpoint}", flush=True)
     print(f"Env: {args.env}  Episodes/test: {args.episodes}  Seed: {args.seed}", flush=True)
+    if args.terrain != 'flat':
+        print(f"Terrain: {args.terrain}  Scale: {args.terrain_scale}m", flush=True)
     print(flush=True)
 
-    env = JaqDirectEnv()
+    env = JaqDirectEnv(
+        terrain=args.terrain,
+        terrain_scale=args.terrain_scale,
+    )
     params = brax_model.load_params(args.checkpoint)
     inference_fn = make_policy(env, params, env_type=args.env,
                                normalize_observations=args.normalize_observations)

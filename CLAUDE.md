@@ -17,13 +17,21 @@ cd robot_model && ../.venv/bin/mjpython run_mujoco_viewer.py
 uv pip install -e .          # CPU
 uv pip install -e ".[cuda]"  # GPU (CUDA 12)
 
-# RL Training
-jaq-train --env direct --num-envs 512 --num-timesteps 100000000 --run-name jaq_direct_v5
+# RL Training (flat terrain)
+jaq-train --env direct --num-envs 512 --num-timesteps 100000000 --run-name v10_flat
+
+# RL Training (wave terrain, fine-tune from flat checkpoint)
+jaq-train --env direct --terrain wave --terrain-scale 0.03 --num-envs 512 \
+  --num-timesteps 100000000 --restore checkpoints_mjx/<flat_run>/final_model --run-name v10_wave
 
 # RL Eval
 jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model            # headless
 jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model --viewer   # MuJoCo viewer
+jaq-eval --env direct --checkpoint checkpoints_mjx/<run>/final_model --terrain wave  # terrain eval
 jaq-teleop --env direct --checkpoint checkpoints_mjx/<run>/final_model          # PS5 controller
+
+# Behavioral verification (always use --episodes 10)
+jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model --episodes 10
 
 # Robot Firmware (scaffold)
 cd robot-firmware && cargo build
@@ -39,7 +47,7 @@ Onshape CAD export via `onshape-to-robot`. 12 revolute joints, position-controll
 
 ### MJX RL Pipeline (`robot_model/QuadrupedRL/mjx/`)
 
-**Key files**: `jaq_direct_env.py` (env), `train_mjx.py` (training), `evaluate_teleop.py` (PS5 eval), `evaluate_mjx.py` (headless eval), `policy_utils.py` (shared inference), `xmls/jaq_mjx.xml` (robot model)
+**Key files**: `jaq_direct_env.py` (env), `train_mjx.py` (training), `evaluate_teleop.py` (PS5 eval), `evaluate_mjx.py` (headless eval), `verify_policy.py` (behavioral tests), `policy_utils.py` (shared inference), `terrain.py` (heightfield generation), `xmls/jaq_mjx.xml` (robot model), `xmls/scene_mjx_terrain.xml` (terrain scene)
 
 **Direct env** (`JaqDirectEnv`): 12 joint residuals × 0.25 + default pose. Asymmetric actor-critic: actor=48 dims (sim-to-real safe), critic=95 dims (privileged). Network: (512,256,128) ELU.
 
@@ -49,7 +57,9 @@ Onshape CAD export via `onshape-to-robot`. 12 revolute joints, position-controll
 
 **Domain randomization**: Obs noise, action delay (0-2 steps), external perturbations (0-3N), initial state noise.
 
-**Training results (v5, 100M steps, RTX 4060, 72 min)**: Reward 993→1780, eval 2057±66, 100% survival. Robot walks, tracks velocity, turns.
+**Terrain training**: Heightfield (hfield) support via MJX. Wave terrain (sinusoidal, 0.4m wavelength) and Perlin noise terrain. 200×200 grid, 5m half-extent. Two-phase pipeline: train flat 100M, then fine-tune on terrain with `--restore`. hfield XLA compilation ~162s (vs ~88s flat), SPS ~5600 (vs ~25000 flat).
+
+**Training results (v10 config, 100M steps)**: CMD_ANG_VEL_SCALE=1.0, angular tracking σ=0.10. Best seed: 4/6 behavioral tests (forward, turns, fast). Seed variance is significant — same config can give 1-4/6.
 
 ### Critical Quirks
 - `framequat` sensor rotated 90° — use `pipeline_state.q[3:7]` for roll/pitch/yaw
@@ -63,6 +73,6 @@ Protocol: SCServo v1 via `rustypot`, USB serial 1M baud, servo IDs 1-12.
 
 ## Current Status
 - **Control App**: Complete — 12-servo control with React UI
-- **RL Training**: Direct env v5 (Rudin-style rewards), 100M steps trained. Eval: 2057±66 reward, 100% survival. PS5 teleop eval working.
+- **RL Training**: Direct env v10 (Rudin-style rewards, tuned angular tracking). Flat terrain trained, terrain pipeline built (wave + Perlin hfield). Behavioral verification: 6 tests (forward, backward, turn L/R, stand still, fast).
 - **Firmware**: Scaffold only
-- **Next**: Longer training for gait quality, sim-to-real transfer
+- **Next**: Terrain fine-tuning, sim-to-real transfer
