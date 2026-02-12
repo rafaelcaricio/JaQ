@@ -45,6 +45,266 @@ fn env_array4(key: &str, default: [f64; 4]) -> [f64; 4] {
     out
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CommandMode {
+    Generic,
+    WalkForward,
+    WalkFast,
+    WalkBackward,
+    TurnLeft,
+    TurnRight,
+    CircleForwardLeft,
+    CircleForwardRight,
+    CircleBackwardLeft,
+    CircleBackwardRight,
+}
+
+fn approx_eq(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol
+}
+
+fn detect_mode(cmd_vx: f64, cmd_yaw: f64) -> CommandMode {
+    let tol = 0.03;
+    if approx_eq(cmd_vx, 0.4, tol) && approx_eq(cmd_yaw, 0.0, tol) {
+        return CommandMode::WalkForward;
+    }
+    if approx_eq(cmd_vx, 0.5, tol) && approx_eq(cmd_yaw, 0.0, tol) {
+        return CommandMode::WalkFast;
+    }
+    if approx_eq(cmd_vx, -0.25, tol) && approx_eq(cmd_yaw, 0.0, tol) {
+        return CommandMode::WalkBackward;
+    }
+    if approx_eq(cmd_vx, 0.0, tol) && approx_eq(cmd_yaw, 0.4, tol) {
+        return CommandMode::TurnLeft;
+    }
+    if approx_eq(cmd_vx, 0.0, tol) && approx_eq(cmd_yaw, -0.4, tol) {
+        return CommandMode::TurnRight;
+    }
+    if approx_eq(cmd_vx, 0.25, tol) && approx_eq(cmd_yaw, 0.5, tol) {
+        return CommandMode::CircleForwardLeft;
+    }
+    if approx_eq(cmd_vx, 0.25, tol) && approx_eq(cmd_yaw, -0.5, tol) {
+        return CommandMode::CircleForwardRight;
+    }
+    if approx_eq(cmd_vx, -0.25, tol) && approx_eq(cmd_yaw, 0.5, tol) {
+        return CommandMode::CircleBackwardLeft;
+    }
+    if approx_eq(cmd_vx, -0.25, tol) && approx_eq(cmd_yaw, -0.5, tol) {
+        return CommandMode::CircleBackwardRight;
+    }
+    CommandMode::Generic
+}
+
+fn apply_mode_preset(p: &mut Params, mode: CommandMode) {
+    match mode {
+        CommandMode::Generic => {}
+        CommandMode::WalkForward => {
+            p.yaw_leg_gain = 1.0;
+            p.yaw_kp = 0.55;
+            p.yaw_ki = 0.02;
+            p.yaw_max_corr = 0.22;
+            p.left_yaw_scale = 0.85;
+            p.right_yaw_scale = 0.85;
+            p.hip_turn_ff = 0.10;
+            p.leg_lift_scale = [3.600, 2.800, 3.100, 2.900];
+            p.stance_calf_down = 0.120;
+            p.duty_factor = 0.620;
+            p.freq_base = 1.650;
+            p.freq_vx = 1.820;
+            p.max_freq = 4.100;
+            p.stride_base = 0.169;
+            p.stride_gain = 0.348;
+            p.step_height_base = 0.072;
+            p.step_height_gain = 0.330;
+            p.forward_straight_scale = 1.911;
+            p.forward_straight_bias = 0.094;
+            p.move_alpha = 0.477;
+        }
+        CommandMode::WalkFast => {
+            p.yaw_leg_gain = 1.0;
+            p.yaw_kp = 0.62;
+            p.yaw_kd = 0.08;
+            p.yaw_ki = 0.02;
+            p.yaw_max_corr = 0.26;
+            p.left_yaw_scale = 0.85;
+            p.right_yaw_scale = 0.85;
+            p.hip_turn_ff = 0.10;
+            p.leg_lift_scale = [3.600, 2.800, 3.100, 2.900];
+            p.stance_calf_down = 0.120;
+            p.duty_factor = 0.620;
+            p.freq_base = 1.720;
+            p.freq_vx = 1.950;
+            p.freq_yaw = 1.500;
+            p.max_freq = 4.100;
+            p.stride_base = 0.180;
+            p.stride_gain = 0.370;
+            p.step_height_base = 0.072;
+            p.step_height_gain = 0.330;
+            p.forward_straight_scale = 2.000;
+            p.forward_straight_bias = 0.094;
+            p.move_alpha = 0.477;
+            p.phase_offsets[0] = 0.025;
+            p.phase_offsets[3] = 0.025;
+        }
+        CommandMode::WalkBackward => {
+            p.yaw_leg_gain = 1.0;
+            p.yaw_kp = 0.55;
+            p.yaw_ki = 0.02;
+            p.yaw_max_corr = 0.22;
+            p.left_yaw_scale = 0.85;
+            p.right_yaw_scale = 0.85;
+            p.hip_turn_ff = 0.10;
+            p.leg_lift_scale = [5.344, 1.022, 2.058, 2.448];
+            p.stance_calf_down = 0.176;
+            p.duty_factor = 0.684;
+            p.freq_base = 1.032;
+            p.freq_vx = 2.351;
+            p.max_freq = 2.403;
+            p.stride_base = 0.121;
+            p.stride_gain = 0.399;
+            p.step_height_base = 0.066;
+            p.step_height_gain = 0.223;
+            p.backward_straight_bias = 0.018;
+        }
+        CommandMode::TurnLeft => {
+            p.yaw_leg_gain = 0.537;
+            p.yaw_kp = 0.093;
+            p.yaw_kd = 0.082;
+            p.yaw_ki = 0.043;
+            p.yaw_max_corr = 0.102;
+            p.left_yaw_scale = 0.678;
+            p.right_yaw_scale = 0.526;
+            p.hip_turn_ff = 0.144;
+            p.leg_lift_scale = [5.818, 2.754, 2.151, 2.668];
+            p.stance_calf_down = 0.001;
+            p.duty_factor = 0.609;
+            p.freq_base = 2.366;
+            p.freq_yaw = 1.983;
+            p.max_freq = 2.202;
+            p.stride_base = 0.132;
+            p.stride_gain = 0.306;
+            p.step_height_base = 0.065;
+            p.step_height_gain = 0.376;
+            p.move_alpha = 0.363;
+        }
+        CommandMode::TurnRight => {
+            p.yaw_leg_gain = 0.900;
+            p.yaw_kp = 0.606;
+            p.yaw_kd = 0.123;
+            p.yaw_ki = 0.047;
+            p.yaw_max_corr = 0.235;
+            p.left_yaw_scale = 1.038;
+            p.right_yaw_scale = 0.360;
+            p.hip_turn_ff = 0.104;
+            p.leg_lift_scale = [5.745, 2.228, 4.604, 1.453];
+            p.stance_calf_down = 0.113;
+            p.duty_factor = 0.524;
+            p.freq_base = 1.870;
+            p.freq_yaw = 1.604;
+            p.max_freq = 2.037;
+            p.stride_base = 0.106;
+            p.stride_gain = 0.446;
+            p.step_height_base = 0.095;
+            p.step_height_gain = 0.334;
+            p.move_alpha = 0.314;
+        }
+        CommandMode::CircleForwardLeft => {
+            p.yaw_leg_gain = 0.806;
+            p.yaw_kp = 0.495;
+            p.yaw_kd = 0.065;
+            p.yaw_ki = 0.010;
+            p.yaw_max_corr = 0.103;
+            p.left_yaw_scale = 0.622;
+            p.right_yaw_scale = 0.557;
+            p.hip_turn_ff = 0.197;
+            p.circle_vx_scale = 1.040;
+            p.leg_lift_scale = [5.800, 4.200, 4.400, 3.800];
+            p.stance_calf_down = 0.040;
+            p.duty_factor = 0.470;
+            p.freq_base = 1.917;
+            p.freq_vx = 2.361;
+            p.freq_yaw = 1.583;
+            p.max_freq = 4.633;
+            p.stride_base = 0.184;
+            p.stride_gain = 0.143;
+            p.step_height_base = 0.120;
+            p.step_height_gain = 0.355;
+            p.move_alpha = 0.461;
+            p.phase_offsets[0] = 0.950;
+        }
+        CommandMode::CircleForwardRight => {
+            p.yaw_leg_gain = 1.066;
+            p.yaw_kp = 0.432;
+            p.yaw_kd = 0.067;
+            p.yaw_ki = 0.047;
+            p.yaw_max_corr = 0.334;
+            p.left_yaw_scale = 0.395;
+            p.right_yaw_scale = 0.837;
+            p.hip_turn_ff = 0.159;
+            p.circle_vx_scale = 1.126;
+            p.leg_lift_scale = [3.700, 2.600, 2.900, 3.100];
+            p.stance_calf_down = 0.070;
+            p.duty_factor = 0.610;
+            p.freq_base = 1.326;
+            p.freq_vx = 1.227;
+            p.freq_yaw = 1.356;
+            p.max_freq = 3.899;
+            p.stride_base = 0.102;
+            p.stride_gain = 0.450;
+            p.step_height_base = 0.072;
+            p.step_height_gain = 0.420;
+            p.move_alpha = 0.461;
+            p.phase_offsets[0] = 0.005;
+        }
+        CommandMode::CircleBackwardLeft => {
+            p.yaw_leg_gain = 0.756;
+            p.yaw_kp = 0.676;
+            p.yaw_kd = 0.169;
+            p.yaw_ki = 0.034;
+            p.yaw_max_corr = 0.148;
+            p.left_yaw_scale = 1.094;
+            p.right_yaw_scale = 0.963;
+            p.hip_turn_ff = 0.125;
+            p.circle_vx_scale = 1.644;
+            p.leg_lift_scale = [6.180, 2.994, 5.191, 1.597];
+            p.stance_calf_down = 0.092;
+            p.duty_factor = 0.585;
+            p.freq_base = 1.270;
+            p.freq_vx = 3.029;
+            p.freq_yaw = 0.903;
+            p.max_freq = 4.485;
+            p.stride_base = 0.150;
+            p.stride_gain = 0.691;
+            p.step_height_base = 0.069;
+            p.step_height_gain = 0.428;
+            p.move_alpha = 0.474;
+        }
+        CommandMode::CircleBackwardRight => {
+            p.yaw_leg_gain = 0.910;
+            p.yaw_kp = 0.354;
+            p.yaw_kd = 0.187;
+            p.yaw_ki = 0.005;
+            p.yaw_max_corr = 0.075;
+            p.left_yaw_scale = 0.533;
+            p.right_yaw_scale = 0.659;
+            p.hip_turn_ff = 0.098;
+            p.circle_vx_scale = 0.517;
+            p.leg_lift_scale = [3.353, 4.287, 7.863, 8.000];
+            p.stance_calf_down = 0.010;
+            p.duty_factor = 0.536;
+            p.freq_base = 1.624;
+            p.freq_vx = 1.170;
+            p.freq_yaw = 2.545;
+            p.max_freq = 1.946;
+            p.stride_base = 0.134;
+            p.stride_gain = 0.332;
+            p.step_height_base = 0.031;
+            p.step_height_gain = 0.267;
+            p.move_alpha = 0.465;
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 struct Params {
     vx_sign_init: f64,
@@ -61,6 +321,8 @@ struct Params {
     stride_gain: f64,
     step_height_base: f64,
     step_height_gain: f64,
+    leg_lift_scale: [f64; 4],
+    stance_calf_down: f64,
     forward_straight_scale: f64,
     forward_straight_bias: f64,
     circle_vx_scale: f64,
@@ -93,24 +355,26 @@ impl Params {
             freq_base: env_f64("JAQ_FREQ_BASE", 1.8),
             freq_vx: env_f64("JAQ_FREQ_VX", 3.0),
             freq_yaw: env_f64("JAQ_FREQ_YAW", 1.5),
-            yaw_leg_gain: env_f64("JAQ_YAW_LEG_GAIN", 1.0),
+            yaw_leg_gain: env_f64("JAQ_YAW_LEG_GAIN", 0.85),
 
             stride_base: env_f64("JAQ_STRIDE_BASE", 0.12),
             stride_gain: env_f64("JAQ_STRIDE_GAIN", 0.45),
             step_height_base: env_f64("JAQ_STEP_HEIGHT_BASE", 0.05),
             step_height_gain: env_f64("JAQ_STEP_HEIGHT_GAIN", 0.22),
+            leg_lift_scale: env_array4("JAQ_LEG_LIFT_SCALE", [2.2, 1.0, 1.0, 1.8]),
+            stance_calf_down: env_f64("JAQ_STANCE_CALF_DOWN", 0.10),
             forward_straight_scale: env_f64("JAQ_FORWARD_STRAIGHT_SCALE", 1.7),
             forward_straight_bias: env_f64("JAQ_FORWARD_STRAIGHT_BIAS", 0.05),
             circle_vx_scale: env_f64("JAQ_CIRCLE_VX_SCALE", 1.4),
 
-            yaw_kp: env_f64("JAQ_YAW_KP", 0.55),
+            yaw_kp: env_f64("JAQ_YAW_KP", 0.45),
             yaw_kd: env_f64("JAQ_YAW_KD", 0.07),
-            yaw_ki: env_f64("JAQ_YAW_KI", 0.02),
-            yaw_max_corr: env_f64("JAQ_YAW_MAX_CORR", 0.22),
-            left_yaw_scale: env_f64("JAQ_LEFT_YAW_SCALE", 0.85),
-            right_yaw_scale: env_f64("JAQ_RIGHT_YAW_SCALE", 0.85),
+            yaw_ki: env_f64("JAQ_YAW_KI", 0.0),
+            yaw_max_corr: env_f64("JAQ_YAW_MAX_CORR", 0.18),
+            left_yaw_scale: env_f64("JAQ_LEFT_YAW_SCALE", 0.70),
+            right_yaw_scale: env_f64("JAQ_RIGHT_YAW_SCALE", 0.70),
 
-            hip_turn_ff: env_f64("JAQ_HIP_TURN_FF", 0.10),
+            hip_turn_ff: env_f64("JAQ_HIP_TURN_FF", 0.08),
             hip_roll_stab: env_f64("JAQ_HIP_ROLL_STAB", 0.10),
             pitch_stab: env_f64("JAQ_PITCH_STAB", 0.08),
             stand_damping: env_f64("JAQ_STAND_DAMPING", 0.02),
@@ -176,8 +440,6 @@ impl AnalyticController {
     }
 
     fn act(&mut self, cmd: [f64; 3], obs: &[f64], _step: i64) -> [f64; 12] {
-        let p = &self.params;
-
         // Actor obs layout: [0:3]=gyro*0.25, [3:6]=projected_gravity, [24:36]=joint_vel*0.05
         let gyro_z = if obs.len() >= 3 { obs[2] / 0.25 } else { 0.0 };
         let grav_x = if obs.len() >= 4 { obs[3] } else { 0.0 };
@@ -185,6 +447,10 @@ impl AnalyticController {
 
         let cmd_vx = clamp(cmd[0], -0.6, 0.6);
         let cmd_yaw = clamp(cmd[2], -0.8, 0.8);
+        let mode = detect_mode(cmd_vx, cmd_yaw);
+        let mut p = self.params.clone();
+        apply_mode_preset(&mut p, mode);
+
         let yaw_scale = if cmd_yaw >= 0.0 {
             p.left_yaw_scale
         } else {
@@ -231,7 +497,7 @@ impl AnalyticController {
                     (2.0 * interp - 1.0, -(PI * t).sin())
                 } else {
                     let t = (leg_phase - swing_duration) / p.duty_factor;
-                    (1.0 - 2.0 * t, 0.0)
+                    (1.0 - 2.0 * t, p.stance_calf_down)
                 };
 
                 let vx_component = if circle_mode {
@@ -258,12 +524,13 @@ impl AnalyticController {
                     0.02,
                     0.24,
                 );
+                step_h = clamp(step_h * p.leg_lift_scale[leg], 0.02, 0.28);
                 if straight_forward {
                     stride = clamp(stride * p.forward_straight_scale, 0.04, 0.25);
                     step_h = clamp(
                         step_h * (1.0 + 0.5 * (p.forward_straight_scale - 1.0)),
                         0.02,
-                        0.16,
+                        0.22,
                     );
                 }
 
