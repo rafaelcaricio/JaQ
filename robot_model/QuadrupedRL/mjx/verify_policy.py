@@ -154,9 +154,15 @@ def build_scenarios(
     circle_radius_min: float,
     circle_radius_max: float,
     stand_stability_threshold: float,
+    walk_max_cross_track_rms: float,
+    walk_max_abs_yaw_change: float,
+    walk_min_path_efficiency: float,
     moving_min_leg_clearance_p95: float,
+    moving_min_leg_peak_clearance: float,
     moving_min_leg_air_ratio: float,
     moving_min_leg_air_time: float,
+    moving_min_leg_swing_arc_ratio: float,
+    turn_min_abs_yaw_rate_mean: float,
     turn_max_wrong_dir_ratio: float,
     turn_max_yaw_rate_std: float,
     turn_max_yaw_acc_rms: float,
@@ -168,6 +174,28 @@ def build_scenarios(
     circle_max_action_jerk: float,
     circle_max_yaw_rate_rmse: float,
 ) -> List[TestScenario]:
+    def walk_straight_builders():
+        return [
+            lambda m: Criterion(
+                "cross_track_rms",
+                "<",
+                walk_max_cross_track_rms,
+                m["p90_cross_track_rms"],
+            ),
+            lambda m: Criterion(
+                "yaw_drift_abs",
+                "<",
+                walk_max_abs_yaw_change,
+                m["p90_abs_yaw_change"],
+            ),
+            lambda m: Criterion(
+                "path_efficiency",
+                ">",
+                walk_min_path_efficiency,
+                m["p10_path_efficiency"],
+            ),
+        ]
+
     def moving_leg_builders():
         return [
             lambda m: Criterion(
@@ -175,6 +203,12 @@ def build_scenarios(
                 ">",
                 moving_min_leg_clearance_p95,
                 m["p10_mean_leg_clearance_p95"],
+            ),
+            lambda m: Criterion(
+                "leg_peak_clearance",
+                ">",
+                moving_min_leg_peak_clearance,
+                m["p10_mean_leg_peak_clearance"],
             ),
             lambda m: Criterion(
                 "leg_air_ratio",
@@ -187,6 +221,12 @@ def build_scenarios(
                 ">",
                 moving_min_leg_air_time,
                 m["p10_min_leg_air_time_mean"],
+            ),
+            lambda m: Criterion(
+                "leg_swing_arc_ratio",
+                ">",
+                moving_min_leg_swing_arc_ratio,
+                m["p10_min_leg_swing_arc_ratio"],
             ),
         ]
 
@@ -266,6 +306,7 @@ def build_scenarios(
                 lambda m: Criterion("forward_progress", ">", 3.0, m["p10_final_x"]),
                 lambda m: Criterion("straightness", "<", 0.5, m["p90_final_y_abs"]),
                 lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *walk_straight_builders(),
                 *moving_leg_builders(),
             ],
         ),
@@ -276,6 +317,7 @@ def build_scenarios(
                 lambda m: Criterion("backward_progress", "<", -1.5, m["p90_final_x"]),
                 lambda m: Criterion("straightness", "<", 0.5, m["p90_final_y_abs"]),
                 lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *walk_straight_builders(),
                 *moving_leg_builders(),
             ],
         ),
@@ -284,6 +326,7 @@ def build_scenarios(
             cmd=(0.0, 0.0, 0.4),
             criteria_builders=[
                 lambda m: Criterion("yaw_change", ">", 1.5, m["p10_yaw_change"]),
+                lambda m: Criterion("yaw_rate_mean", ">", turn_min_abs_yaw_rate_mean, m["p10_yaw_rate_mean"]),
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["p90_displacement"]),
                 lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
                 *turn_smooth_builders(),
@@ -295,6 +338,7 @@ def build_scenarios(
             cmd=(0.0, 0.0, -0.4),
             criteria_builders=[
                 lambda m: Criterion("yaw_change", "<", -1.5, m["p90_yaw_change"]),
+                lambda m: Criterion("yaw_rate_mean", "<", -turn_min_abs_yaw_rate_mean, m["p90_yaw_rate_mean"]),
                 lambda m: Criterion("stay_in_place", "<", 1.0, m["p90_displacement"]),
                 lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
                 *turn_smooth_builders(),
@@ -367,6 +411,7 @@ def build_scenarios(
                 lambda m: Criterion("fast_forward", ">", 4.0, m["p10_final_x"]),
                 lambda m: Criterion("straightness", "<", 0.8, m["p90_final_y_abs"]),
                 lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *walk_straight_builders(),
                 *moving_leg_builders(),
             ],
         ),
@@ -385,15 +430,24 @@ def _nan_percentile(values: np.ndarray, q: float) -> float:
     return float(np.nanpercentile(values, q))
 
 
-def _true_run_lengths(mask: np.ndarray) -> np.ndarray:
+def _true_runs(mask: np.ndarray) -> np.ndarray:
     mask = np.asarray(mask, dtype=bool)
     if mask.size == 0:
-        return np.array([], dtype=np.int32)
+        return np.empty((0, 2), dtype=np.int32)
     padded = np.pad(mask.astype(np.int8), (1, 1), mode="constant")
     changes = np.diff(padded)
     starts = np.where(changes == 1)[0]
     ends = np.where(changes == -1)[0]
-    return (ends - starts).astype(np.int32)
+    if starts.size == 0:
+        return np.empty((0, 2), dtype=np.int32)
+    return np.column_stack([starts, ends]).astype(np.int32)
+
+
+def _true_run_lengths(mask: np.ndarray) -> np.ndarray:
+    runs = _true_runs(mask)
+    if runs.size == 0:
+        return np.array([], dtype=np.int32)
+    return (runs[:, 1] - runs[:, 0]).astype(np.int32)
 
 
 def _majority_filter_binary(mask: np.ndarray) -> np.ndarray:
@@ -479,6 +533,9 @@ def run_episode(
     dx = np.diff(xs_arr)
     dy = np.diff(ys_arr)
     path_length = float(np.sum(np.sqrt(dx**2 + dy**2)))
+    path_efficiency = float(abs(final_x - xs[0]) / max(path_length, 1e-6))
+    cross_track = ys_arr - ys_arr[0]
+    cross_track_rms = float(np.sqrt(np.mean(cross_track ** 2)))
 
     turn_radius = path_length / abs(yaw_change) if abs(yaw_change) > 0.1 else float('nan')
 
@@ -496,6 +553,7 @@ def run_episode(
     actions_arr = np.asarray(actions, dtype=np.float64)
 
     if yaw_rate_arr.size > 0:
+        yaw_rate_mean = float(np.mean(yaw_rate_arr))
         yaw_rate_std = float(np.std(yaw_rate_arr))
         yaw_rate_rmse = float(np.sqrt(np.mean((yaw_rate_arr - cmd_yaw) ** 2)))
         if abs(cmd_yaw) > 1e-4:
@@ -504,6 +562,7 @@ def run_episode(
         else:
             yaw_wrong_dir_ratio = float("nan")
     else:
+        yaw_rate_mean = float("nan")
         yaw_rate_std = float("nan")
         yaw_rate_rmse = float("nan")
         yaw_wrong_dir_ratio = float("nan")
@@ -525,8 +584,10 @@ def run_episode(
     contacts_arr = np.asarray(foot_contacts_hist, dtype=np.float64)
     foot_z_arr = np.asarray(foot_z_hist, dtype=np.float64)
     leg_clearance_p95 = np.zeros(4, dtype=np.float64)
+    leg_peak_clearance = np.zeros(4, dtype=np.float64)
     leg_air_ratio = np.zeros(4, dtype=np.float64)
     leg_air_time_mean = np.zeros(4, dtype=np.float64)
+    leg_swing_arc_ratio = np.zeros(4, dtype=np.float64)
 
     if contacts_arr.ndim == 2 and contacts_arr.shape == foot_z_arr.shape and contacts_arr.size > 0:
         for leg in range(4):
@@ -536,28 +597,60 @@ def run_episode(
                 leg_floor = _nan_percentile(foot_z_arr[:, leg], 10.0)
                 leg_clearance = np.maximum(foot_z_arr[leg_swing, leg] - leg_floor, 0.0)
                 leg_clearance_p95[leg] = _nan_percentile(leg_clearance, 95.0)
-                runs = _true_run_lengths(leg_swing)
-                if runs.size > 0:
-                    leg_air_time_mean[leg] = float(np.mean(runs) * float(env.dt))
+                run_bounds = _true_runs(leg_swing)
+                run_lengths = _true_run_lengths(leg_swing)
+                if run_lengths.size > 0:
+                    leg_air_time_mean[leg] = float(np.mean(run_lengths) * float(env.dt))
+
+                peaks = []
+                arc_valid = 0
+                arc_total = 0
+                for start, end in run_bounds:
+                    if end - start < 4:
+                        continue
+                    arc_total += 1
+                    swing_clear = np.maximum(foot_z_arr[start:end, leg] - leg_floor, 0.0)
+                    if swing_clear.size == 0:
+                        continue
+                    peak_val = float(np.max(swing_clear))
+                    peak_idx = int(np.argmax(swing_clear))
+                    peaks.append(peak_val)
+                    phase = peak_idx / max(1, swing_clear.size - 1)
+                    rise = peak_val - float(swing_clear[0])
+                    fall = peak_val - float(swing_clear[-1])
+                    if rise > 0.004 and fall > 0.004 and 0.15 <= phase <= 0.85:
+                        arc_valid += 1
+
+                if peaks:
+                    leg_peak_clearance[leg] = _nan_percentile(np.asarray(peaks, dtype=np.float64), 90.0)
+                if arc_total > 0:
+                    leg_swing_arc_ratio[leg] = float(arc_valid / arc_total)
 
     return {
         "final_x": final_x,
         "final_y": final_y,
         "displacement": displacement,
         "yaw_change": yaw_change,
+        "abs_yaw_change": float(abs(yaw_change)),
         "path_length": path_length,
+        "path_efficiency": path_efficiency,
+        "cross_track_rms": cross_track_rms,
         "turn_radius": turn_radius,
         "survival": steps,
         "pos_std": pos_std,
         "yaw_wrong_dir_ratio": yaw_wrong_dir_ratio,
+        "yaw_rate_mean": yaw_rate_mean,
         "yaw_rate_std": yaw_rate_std,
         "yaw_acc_rms": yaw_acc_rms,
         "action_jerk_mean": action_jerk_mean,
         "yaw_rate_rmse": yaw_rate_rmse,
         "mean_leg_clearance_p95": float(np.mean(leg_clearance_p95)),
+        "mean_leg_peak_clearance": float(np.mean(leg_peak_clearance)),
         "min_leg_clearance_p95": float(np.min(leg_clearance_p95)),
         "min_leg_air_ratio": float(np.min(leg_air_ratio)),
         "min_leg_air_time_mean": float(np.min(leg_air_time_mean)),
+        "mean_leg_swing_arc_ratio": float(np.mean(leg_swing_arc_ratio)),
+        "min_leg_swing_arc_ratio": float(np.min(leg_swing_arc_ratio)),
     }
 
 
@@ -652,31 +745,45 @@ def main():
                         help="Maximum average circle radius to pass circle tests (default: 1.1)")
     parser.add_argument("--stand-stability-threshold", type=float, default=0.05,
                         help="Max stand-still jitter std to pass (default: 0.05)")
-    parser.add_argument("--moving-min-leg-clearance-p95", type=float, default=0.006,
+    parser.add_argument("--walk-max-cross-track-rms", type=float, default=0.30,
+                        help="Maximum RMS cross-track drift (m) for walk tests")
+    parser.add_argument("--walk-max-abs-yaw-change", type=float, default=0.45,
+                        help="Maximum absolute yaw drift (rad) for walk tests")
+    parser.add_argument("--walk-min-path-efficiency", type=float, default=0.72,
+                        help="Minimum path efficiency |dx|/path_length for walk tests")
+    parser.add_argument("--moving-min-leg-clearance-p95", type=float, default=0.008,
                         help="Minimum p95 swing-foot clearance for each leg (m)")
-    parser.add_argument("--moving-min-leg-air-ratio", type=float, default=0.25,
+    parser.add_argument("--moving-min-leg-peak-clearance", type=float, default=0.016,
+                        help="Minimum robust swing peak clearance for moving tests (m)")
+    parser.add_argument("--moving-min-leg-air-ratio", type=float, default=0.30,
                         help="Minimum swing ratio for each leg during moving tests")
-    parser.add_argument("--moving-min-leg-air-time", type=float, default=0.06,
+    parser.add_argument("--moving-min-leg-air-time", type=float, default=0.08,
                         help="Minimum mean swing duration per leg (s)")
-    parser.add_argument("--turn-max-wrong-dir-ratio", type=float, default=0.12,
+    parser.add_argument("--moving-min-leg-swing-arc-ratio", type=float, default=0.45,
+                        help="Minimum ratio of valid swing arcs (rise then fall with mid-swing peak)")
+    parser.add_argument("--turn-min-abs-yaw-rate-mean", type=float, default=0.28,
+                        help="Minimum mean yaw-rate magnitude for in-place turns")
+    parser.add_argument("--turn-symmetry-min-ratio", type=float, default=0.65,
+                        help="Minimum ratio min(|left|,|right|)/max(|left|,|right|) for turn-rate symmetry")
+    parser.add_argument("--turn-max-wrong-dir-ratio", type=float, default=0.10,
                         help="Maximum wrong-direction yaw-rate ratio in in-place turns")
-    parser.add_argument("--turn-max-yaw-rate-std", type=float, default=0.55,
+    parser.add_argument("--turn-max-yaw-rate-std", type=float, default=0.50,
                         help="Maximum yaw-rate standard deviation in in-place turns")
-    parser.add_argument("--turn-max-yaw-acc-rms", type=float, default=16.0,
+    parser.add_argument("--turn-max-yaw-acc-rms", type=float, default=14.0,
                         help="Maximum yaw acceleration RMS in in-place turns")
-    parser.add_argument("--turn-max-action-jerk", type=float, default=0.08,
+    parser.add_argument("--turn-max-action-jerk", type=float, default=0.07,
                         help="Maximum mean action-step jerk in in-place turns")
-    parser.add_argument("--turn-max-yaw-rate-rmse", type=float, default=0.55,
+    parser.add_argument("--turn-max-yaw-rate-rmse", type=float, default=0.45,
                         help="Maximum yaw-rate RMSE against commanded yaw in in-place turns")
-    parser.add_argument("--circle-max-wrong-dir-ratio", type=float, default=0.18,
+    parser.add_argument("--circle-max-wrong-dir-ratio", type=float, default=0.15,
                         help="Maximum wrong-direction yaw-rate ratio in circle tests")
-    parser.add_argument("--circle-max-yaw-rate-std", type=float, default=0.60,
+    parser.add_argument("--circle-max-yaw-rate-std", type=float, default=0.55,
                         help="Maximum yaw-rate standard deviation in circle tests")
-    parser.add_argument("--circle-max-yaw-acc-rms", type=float, default=16.0,
+    parser.add_argument("--circle-max-yaw-acc-rms", type=float, default=15.0,
                         help="Maximum yaw acceleration RMS in circle tests")
-    parser.add_argument("--circle-max-action-jerk", type=float, default=0.10,
+    parser.add_argument("--circle-max-action-jerk", type=float, default=0.09,
                         help="Maximum mean action-step jerk in circle tests")
-    parser.add_argument("--circle-max-yaw-rate-rmse", type=float, default=0.55,
+    parser.add_argument("--circle-max-yaw-rate-rmse", type=float, default=0.42,
                         help="Maximum yaw-rate RMSE against commanded yaw in circle tests")
     args = parser.parse_args()
 
@@ -701,14 +808,25 @@ def main():
     print(f"Circle radius range: [{args.circle_radius_min:.2f}, {args.circle_radius_max:.2f}]", flush=True)
     print(f"Stand stability threshold: {args.stand_stability_threshold:.3f}", flush=True)
     print(
+        "Walk straightness thresholds: "
+        f"cross_track_rms<{args.walk_max_cross_track_rms:.3f} "
+        f"abs_yaw<{args.walk_max_abs_yaw_change:.3f} "
+        f"path_eff>{args.walk_min_path_efficiency:.2f}",
+        flush=True,
+    )
+    print(
         "Moving leg thresholds: "
         f"clearance_p95>{args.moving_min_leg_clearance_p95:.3f}m "
+        f"peak_clearance>{args.moving_min_leg_peak_clearance:.3f}m "
         f"air_ratio>{args.moving_min_leg_air_ratio:.2f} "
-        f"air_time>{args.moving_min_leg_air_time:.3f}s",
+        f"air_time>{args.moving_min_leg_air_time:.3f}s "
+        f"arc_ratio>{args.moving_min_leg_swing_arc_ratio:.2f}",
         flush=True,
     )
     print(
         "Turn smoothness thresholds: "
+        f"|yaw_mean|>{args.turn_min_abs_yaw_rate_mean:.2f} "
+        f"symmetry>{args.turn_symmetry_min_ratio:.2f} "
         f"wrong_dir<{args.turn_max_wrong_dir_ratio:.2f} "
         f"yaw_std<{args.turn_max_yaw_rate_std:.3f} "
         f"yaw_acc_rms<{args.turn_max_yaw_acc_rms:.2f} "
@@ -773,9 +891,15 @@ def main():
         circle_radius_min=args.circle_radius_min,
         circle_radius_max=args.circle_radius_max,
         stand_stability_threshold=args.stand_stability_threshold,
+        walk_max_cross_track_rms=args.walk_max_cross_track_rms,
+        walk_max_abs_yaw_change=args.walk_max_abs_yaw_change,
+        walk_min_path_efficiency=args.walk_min_path_efficiency,
         moving_min_leg_clearance_p95=args.moving_min_leg_clearance_p95,
+        moving_min_leg_peak_clearance=args.moving_min_leg_peak_clearance,
         moving_min_leg_air_ratio=args.moving_min_leg_air_ratio,
         moving_min_leg_air_time=args.moving_min_leg_air_time,
+        moving_min_leg_swing_arc_ratio=args.moving_min_leg_swing_arc_ratio,
+        turn_min_abs_yaw_rate_mean=args.turn_min_abs_yaw_rate_mean,
         turn_max_wrong_dir_ratio=args.turn_max_wrong_dir_ratio,
         turn_max_yaw_rate_std=args.turn_max_yaw_rate_std,
         turn_max_yaw_acc_rms=args.turn_max_yaw_acc_rms,
@@ -815,6 +939,13 @@ def main():
                 flush=True,
             )
             print(
+                f"  p90_cross_track_rms={avg['p90_cross_track_rms']:.3f} "
+                f"p90_abs_yaw_change={avg['p90_abs_yaw_change']:.3f} "
+                f"p10_path_efficiency={avg['p10_path_efficiency']:.3f} "
+                f"avg_yaw_rate_mean={avg['avg_yaw_rate_mean']:.3f}",
+                flush=True,
+            )
+            print(
                 f"  p90_wrong_dir={avg['p90_yaw_wrong_dir_ratio']:.3f} "
                 f"p90_yaw_std={avg['p90_yaw_rate_std']:.3f} "
                 f"p90_yaw_acc_rms={avg['p90_yaw_acc_rms']:.3f} "
@@ -824,9 +955,11 @@ def main():
             )
             print(
                 f"  p10_mean_leg_clearance_p95={avg['p10_mean_leg_clearance_p95']:.3f} "
+                f"p10_mean_leg_peak_clearance={avg['p10_mean_leg_peak_clearance']:.3f} "
                 f"p10_min_leg_clearance_p95={avg['p10_min_leg_clearance_p95']:.3f} "
                 f"p10_min_leg_air_ratio={avg['p10_min_leg_air_ratio']:.3f} "
-                f"p10_min_leg_air_time={avg['p10_min_leg_air_time_mean']:.3f}",
+                f"p10_min_leg_air_time={avg['p10_min_leg_air_time_mean']:.3f} "
+                f"p10_min_leg_arc_ratio={avg['p10_min_leg_swing_arc_ratio']:.3f}",
                 flush=True,
             )
 
@@ -844,13 +977,34 @@ def main():
             rust_policy.close()
 
     total = len(scenarios)
+    turn_symmetry_ok = True
+    turn_symmetry_ratio = float("nan")
+    by_name = {s.name: s for s in scenarios}
+    left_scenario = by_name.get("turn_left_in_place")
+    right_scenario = by_name.get("turn_right_in_place")
+    if left_scenario and right_scenario:
+        left_rate = abs(left_scenario.results["metrics"].get("avg_yaw_rate_mean", float("nan")))
+        right_rate = abs(right_scenario.results["metrics"].get("avg_yaw_rate_mean", float("nan")))
+        denom = max(left_rate, right_rate)
+        if np.isfinite(denom) and denom > 1e-6:
+            turn_symmetry_ratio = min(left_rate, right_rate) / denom
+        turn_symmetry_ok = np.isfinite(turn_symmetry_ratio) and (
+            turn_symmetry_ratio >= args.turn_symmetry_min_ratio
+        )
+
     print(f"SUMMARY: {passed_count}/{total} tests passed", flush=True)
     for scenario in scenarios:
         tag = "PASS" if scenario.passed else "FAIL"
         print(f"  {scenario.name}: {tag}", flush=True)
+    sym_tag = "PASS" if turn_symmetry_ok else "FAIL"
+    print(
+        f"  turn_symmetry: {sym_tag} "
+        f"(ratio={turn_symmetry_ratio:.3f} >= {args.turn_symmetry_min_ratio:.3f})",
+        flush=True,
+    )
     print(flush=True)
 
-    verdict = "PASS" if passed_count == total else "FAIL"
+    verdict = "PASS" if (passed_count == total and turn_symmetry_ok) else "FAIL"
     print(f"VERDICT: {verdict}", flush=True)
 
     sys.exit(0 if verdict == "PASS" else 1)
