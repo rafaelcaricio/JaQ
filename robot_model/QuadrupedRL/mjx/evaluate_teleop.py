@@ -15,6 +15,7 @@ import ctypes
 import ctypes.util
 import os
 import platform
+import shlex
 import sys
 import time
 
@@ -35,6 +36,7 @@ except ImportError:
     )
 
 from mjx.policy_utils import make_policy
+from mjx.verify_policy import RustPolicyClient, _default_rust_cmd
 
 _sdl2 = None
 
@@ -100,11 +102,32 @@ def run_teleop(args):
     else:
         env = JaqCPGEnv()
 
-    params = brax_model.load_params(args.checkpoint)
-    inference_fn = make_policy(env, params, env_type=args.env)
-    jit_inference = jax.jit(inference_fn)
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
+    rust_policy = None
+
+    if args.policy_source == "checkpoint":
+        params = brax_model.load_params(args.checkpoint)
+        inference_fn = make_policy(env, params, env_type=args.env)
+        jit_inference = jax.jit(inference_fn)
+
+        def policy_action(obs, act_rng, cmd_array, step_idx):
+            del cmd_array, step_idx
+            action, _ = jit_inference(obs, act_rng)
+            return action
+    else:
+        cmd_tokens = (
+            shlex.split(args.rust_cli_cmd)
+            if args.rust_cli_cmd
+            else _default_rust_cmd()
+        )
+        print(f"  Rust CLI: {' '.join(cmd_tokens)}")
+        rust_policy = RustPolicyClient(cmd_tokens)
+
+        def policy_action(obs, act_rng, cmd_array, step_idx):
+            del act_rng
+            action = rust_policy.act(obs["state"], cmd_array, step_idx)
+            return jnp.array(action, dtype=jnp.float32)
 
     model_dir = os.path.join(os.path.dirname(__file__), '..', '..')
     if args.terrain == 'flat':
@@ -130,134 +153,163 @@ def run_teleop(args):
         apply_terrain_to_model(mj_model_vis, data)
     mj_data_vis = mujoco.MjData(mj_model_vis)
 
-    _init_gamepad()
+    gamepad_initialized = False
+    try:
+        _init_gamepad()
+        gamepad_initialized = True
 
-    if pygame.joystick.get_count() == 0:
-        raise SystemExit(
-            "No joystick/gamepad detected.\n"
-            "Connect a PS5 DualSense controller and try again."
-        )
+        if pygame.joystick.get_count() == 0:
+            raise SystemExit(
+                "No joystick/gamepad detected.\n"
+                "Connect a PS5 DualSense controller and try again."
+            )
 
-    joystick = pygame.joystick.Joystick(0)
-    joystick.init()
-    print(f"  Controller: {joystick.get_name()}")
-    print(f"  Axes: {joystick.get_numaxes()}, Buttons: {joystick.get_numbuttons()}")
+        joystick = pygame.joystick.Joystick(0)
+        joystick.init()
+        print(f"  Controller: {joystick.get_name()}")
+        print(f"  Axes: {joystick.get_numaxes()}, Buttons: {joystick.get_numbuttons()}")
 
-    rng = jax.random.PRNGKey(args.seed)
-    state = jit_reset(rng)
+        rng = jax.random.PRNGKey(args.seed)
+        state = jit_reset(rng)
 
-    # Set initial zero command
-    cmd = jnp.array([0.0, 0.0, 0.0])
-    state = state.replace(info={**state.info, 'cmd': cmd})
+        # Set initial zero command
+        cmd = jnp.array([0.0, 0.0, 0.0])
+        state = state.replace(info={**state.info, 'cmd': cmd})
+        if rust_policy is not None:
+            rust_policy.reset(cmd)
 
-    ep_return = 0.0
-    step = 0
-    paused = False
+        ep_return = 0.0
+        step = 0
+        paused = False
 
-    print()
-    print("Controls:")
-    print("  Left stick  -> Move (Y=forward/back, X=lateral)")
-    print("  Right stick -> Turn (X=yaw)")
-    print("  Circle      -> Reset episode")
-    print("  Triangle    -> Toggle pause")
-    print()
-    print("Launching MuJoCo viewer...")
+        print()
+        print("Controls:")
+        print("  Left stick  -> Move (Y=forward/back, X=lateral)")
+        print("  Right stick -> Turn (X=yaw)")
+        print("  Circle      -> Reset episode")
+        print("  Triangle    -> Toggle pause")
+        print()
+        print("Launching MuJoCo viewer...")
 
-    with mujoco.viewer.launch_passive(mj_model_vis, mj_data_vis) as viewer:
-        viewer.cam.azimuth = 90
-        viewer.cam.elevation = -20
-        viewer.cam.distance = 0.8
+        with mujoco.viewer.launch_passive(mj_model_vis, mj_data_vis) as viewer:
+            viewer.cam.azimuth = 90
+            viewer.cam.elevation = -20
+            viewer.cam.distance = 0.8
 
-        while viewer.is_running():
-            step_start = time.time()
+            while viewer.is_running():
+                step_start = time.time()
 
-            _pump_gamepad()
+                _pump_gamepad()
 
-            # Read gamepad axes
-            # PS5 DualSense on Linux/SDL2: axes 0,1=left stick, 2=L2, 3,4=right stick, 5=R2
-            raw_vx = -deadzone(joystick.get_axis(1))  # Left stick Y (inverted)
-            raw_vy = -deadzone(joystick.get_axis(0))   # Left stick X (inverted for robot frame)
-            raw_yaw = -deadzone(joystick.get_axis(3))  # Right stick X
+                # Read gamepad axes
+                # PS5 DualSense on Linux/SDL2: axes 0,1=left stick, 2=L2, 3,4=right stick, 5=R2
+                raw_vx = -deadzone(joystick.get_axis(1))  # Left stick Y (inverted)
+                raw_vy = -deadzone(joystick.get_axis(0))   # Left stick X (inverted for robot frame)
+                raw_yaw = -deadzone(joystick.get_axis(3))  # Right stick X
 
-            # Scale to command ranges
-            vx = scale_axis(raw_vx, -0.3, 0.5)
-            vy = scale_axis(raw_vy, -0.2, 0.2)
-            yaw = scale_axis(raw_yaw, -0.5, 0.5)
+                # Scale to command ranges
+                vx = scale_axis(raw_vx, -0.3, 0.5)
+                vy = scale_axis(raw_vy, -0.2, 0.2)
+                yaw = scale_axis(raw_yaw, -0.5, 0.5)
 
-            cmd = jnp.array([vx, vy, yaw])
+                cmd = jnp.array([vx, vy, yaw])
 
-            # Check buttons
-            # PS5 DualSense button mapping may vary by OS/driver:
-            #   Button 1 = Circle, Button 2 = Triangle (common SDL mapping)
-            #   Some systems: Button 2 = Circle, Button 3 = Triangle
-            num_buttons = joystick.get_numbuttons()
-            circle_pressed = joystick.get_button(1) if num_buttons > 1 else False
-            triangle_pressed = joystick.get_button(2) if num_buttons > 2 else False
+                # Check buttons
+                # PS5 DualSense button mapping may vary by OS/driver:
+                #   Button 1 = Circle, Button 2 = Triangle (common SDL mapping)
+                #   Some systems: Button 2 = Circle, Button 3 = Triangle
+                num_buttons = joystick.get_numbuttons()
+                circle_pressed = joystick.get_button(1) if num_buttons > 1 else False
+                triangle_pressed = joystick.get_button(2) if num_buttons > 2 else False
 
-            if circle_pressed:
-                rng, reset_rng = jax.random.split(rng)
-                state = jit_reset(reset_rng)
-                state = state.replace(info={**state.info, 'cmd': cmd})
-                ep_return = 0.0
-                step = 0
-                print("  [Reset]")
-                time.sleep(0.2)  # debounce
-
-            if triangle_pressed:
-                paused = not paused
-                print(f"  [{'Paused' if paused else 'Resumed'}]")
-                time.sleep(0.2)  # debounce
-
-            if not paused:
-                # Update command in state
-                state = state.replace(info={**state.info, 'cmd': cmd})
-
-                # Policy inference + env step
-                rng, act_rng = jax.random.split(rng)
-                action, _ = jit_inference(state.obs, act_rng)
-                state = jit_step(state, action)
-
-                ep_return += float(state.reward)
-                step += 1
-
-                # Sync visualization
-                q = np.array(state.pipeline_state.q)
-                qd = np.array(state.pipeline_state.qd)
-                mj_data_vis.qpos[:] = q
-                mj_data_vis.qvel[:] = qd
-                mujoco.mj_forward(mj_model_vis, mj_data_vis)
-
-                # Auto-reset on termination
-                if float(state.done) > 0.5:
-                    pos = state.pipeline_state.q[:3]
-                    print(f"  Episode ended: return={ep_return:.4f}, steps={step}, "
-                          f"pos=({float(pos[0]):.3f}, {float(pos[1]):.3f}, {float(pos[2]):.3f})")
+                if circle_pressed:
                     rng, reset_rng = jax.random.split(rng)
                     state = jit_reset(reset_rng)
                     state = state.replace(info={**state.info, 'cmd': cmd})
+                    if rust_policy is not None:
+                        rust_policy.reset(cmd)
                     ep_return = 0.0
                     step = 0
+                    print("  [Reset]")
+                    time.sleep(0.2)  # debounce
 
-                # HUD output every 50 steps
-                if step % 50 == 0 and step > 0:
-                    pos = state.pipeline_state.q[:3]
-                    print(f"  t={step*0.02:.1f}s r={ep_return:.4f} "
-                          f"cmd=({float(cmd[0]):.2f}, {float(cmd[1]):.2f}, {float(cmd[2]):.2f}) "
-                          f"pos=({float(pos[0]):.3f}, {float(pos[1]):.3f}, {float(pos[2]):.3f})")
+                if triangle_pressed:
+                    paused = not paused
+                    print(f"  [{'Paused' if paused else 'Resumed'}]")
+                    time.sleep(0.2)  # debounce
 
-            viewer.sync()
+                if not paused:
+                    # Update command in state
+                    state = state.replace(info={**state.info, 'cmd': cmd})
 
-            elapsed = time.time() - step_start
-            sleep_time = 0.02 - elapsed
-            if sleep_time > 0:
-                time.sleep(sleep_time)
+                    # Policy inference + env step
+                    rng, act_rng = jax.random.split(rng)
+                    action = policy_action(state.obs, act_rng, cmd, step)
+                    state = jit_step(state, action)
 
-    pygame.quit()
+                    ep_return += float(state.reward)
+                    step += 1
+
+                    # Sync visualization
+                    q = np.array(state.pipeline_state.q)
+                    qd = np.array(state.pipeline_state.qd)
+                    mj_data_vis.qpos[:] = q
+                    mj_data_vis.qvel[:] = qd
+                    mujoco.mj_forward(mj_model_vis, mj_data_vis)
+
+                    # Auto-reset on termination
+                    if float(state.done) > 0.5:
+                        pos = state.pipeline_state.q[:3]
+                        print(f"  Episode ended: return={ep_return:.4f}, steps={step}, "
+                              f"pos=({float(pos[0]):.3f}, {float(pos[1]):.3f}, {float(pos[2]):.3f})")
+                        rng, reset_rng = jax.random.split(rng)
+                        state = jit_reset(reset_rng)
+                        state = state.replace(info={**state.info, 'cmd': cmd})
+                        if rust_policy is not None:
+                            rust_policy.reset(cmd)
+                        ep_return = 0.0
+                        step = 0
+
+                    # HUD output every 50 steps
+                    if step % 50 == 0 and step > 0:
+                        pos = state.pipeline_state.q[:3]
+                        print(f"  t={step*0.02:.1f}s r={ep_return:.4f} "
+                              f"cmd=({float(cmd[0]):.2f}, {float(cmd[1]):.2f}, {float(cmd[2]):.2f}) "
+                              f"pos=({float(pos[0]):.3f}, {float(pos[1]):.3f}, {float(pos[2]):.3f})")
+
+                viewer.sync()
+
+                elapsed = time.time() - step_start
+                sleep_time = 0.02 - elapsed
+                if sleep_time > 0:
+                    time.sleep(sleep_time)
+    finally:
+        if rust_policy is not None:
+            rust_policy.close()
+        if gamepad_initialized:
+            pygame.quit()
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Teleop evaluation with PS5 controller")
-    parser.add_argument("--checkpoint", type=str, required=True)
+    parser.add_argument(
+        "--policy-source",
+        type=str,
+        default="checkpoint",
+        choices=["checkpoint", "rust-cli"],
+        help="Policy backend: trained checkpoint or analytic Rust CLI controller",
+    )
+    parser.add_argument("--checkpoint", type=str, default=None,
+                        help="Path to checkpoint when --policy-source=checkpoint")
+    parser.add_argument(
+        "--rust-cli-cmd",
+        type=str,
+        default=None,
+        help=(
+            "Command to launch Rust policy server. Default: "
+            "cargo run --release for rust_analytic_policy crate"
+        ),
+    )
     parser.add_argument("--env", type=str, default="direct", choices=["cpg", "direct"],
                         help="Environment type (default: direct)")
     parser.add_argument("--seed", type=int, default=42)
@@ -287,12 +339,18 @@ def ensure_mjpython():
 def main():
     ensure_mjpython()
     args = parse_args()
+    if args.policy_source == "checkpoint" and not args.checkpoint:
+        raise SystemExit("--checkpoint is required when --policy-source=checkpoint")
+    if args.policy_source == "rust-cli" and args.env != "direct":
+        raise SystemExit("--policy-source=rust-cli currently supports only --env direct")
 
     env_label = "Direct Joint Control" if args.env == "direct" else "CPG Locomotion"
     print(f"JaQ MJX Teleop Evaluation — {env_label}")
     print(f"=" * 50)
+    print(f"  Policy source: {args.policy_source}")
     print(f"  Environment: {args.env}")
-    print(f"  Checkpoint:  {args.checkpoint}")
+    if args.policy_source == "checkpoint":
+        print(f"  Checkpoint:  {args.checkpoint}")
 
     run_teleop(args)
 

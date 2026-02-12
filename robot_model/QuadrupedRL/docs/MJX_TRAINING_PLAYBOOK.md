@@ -207,10 +207,12 @@ Strict profile (regression gate):
 
 ```bash
 jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model \
-  --episodes 10 --min-survival-ratio 1.0 --circle-radius-max 1.0
+  --episodes 10 --min-survival-ratio 1.0 \
+  --circle-radius-min 0.20 --circle-radius-max 1.0
 ```
 
 Use strict profile for release comparisons or when investigating regressions.
+The default verifier profile already includes turn-smoothness and leg-air/clearance checks.
 
 ## 9. Experiment Table Template
 

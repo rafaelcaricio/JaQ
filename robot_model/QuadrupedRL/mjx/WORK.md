@@ -72,7 +72,8 @@ Strict legacy profile:
 
 ```bash
 jaq-verify --env direct --checkpoint checkpoints_mjx/<run>/final_model \
-  --episodes 10 --min-survival-ratio 1.0 --circle-radius-max 1.0
+  --episodes 10 --min-survival-ratio 1.0 \
+  --circle-radius-min 0.20 --circle-radius-max 1.0
 ```
 
 ## Current Assumptions
@@ -135,7 +136,24 @@ Training flags added in `mjx/train_mjx.py`:
 `mjx/verify_policy.py` now uses:
 
 - `min_survival_ratio`: default `1.0` on flat, `0.7` on non-flat terrain
+- `circle_radius_min`: default `0.15`
 - `circle_radius_max`: default `1.1`
+- Moving-leg validation for locomotion:
+  - `moving_min_leg_clearance_p95`: `0.006` (robust mean clearance metric)
+  - `moving_min_leg_air_ratio`: `0.25`
+  - `moving_min_leg_air_time`: `0.06`
+- In-place turn smoothness thresholds:
+  - `turn_max_wrong_dir_ratio`: `0.12`
+  - `turn_max_yaw_rate_std`: `0.55`
+  - `turn_max_yaw_acc_rms`: `16.0`
+  - `turn_max_action_jerk`: `0.08`
+  - `turn_max_yaw_rate_rmse`: `0.55`
+- Circle smoothness thresholds:
+  - `circle_max_wrong_dir_ratio`: `0.18`
+  - `circle_max_yaw_rate_std`: `0.60`
+  - `circle_max_yaw_acc_rms`: `16.0`
+  - `circle_max_action_jerk`: `0.10`
+  - `circle_max_yaw_rate_rmse`: `0.55`
 - `stand_stability_threshold`: default `0.05`
 - NaN-safe metric handling for non-turning episodes
 - Fixed-command evaluation that updates obs after forcing command

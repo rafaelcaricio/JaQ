@@ -194,7 +194,11 @@ Verifier defaults:
 
 - `min-survival-ratio=1.0` on flat terrain
 - `min-survival-ratio=0.7` on wave/perlin terrain
+- `circle-radius-min=0.15`
 - `circle-radius-max=1.1`
+- Moving-leg gate (moving scenarios): `moving-min-leg-clearance-p95=0.006`, `moving-min-leg-air-ratio=0.25`, `moving-min-leg-air-time=0.06`
+- Turn smoothness gate: `turn-max-wrong-dir-ratio=0.12`, `turn-max-yaw-rate-std=0.55`, `turn-max-yaw-acc-rms=16.0`, `turn-max-action-jerk=0.08`, `turn-max-yaw-rate-rmse=0.55`
+- Circle smoothness gate: `circle-max-wrong-dir-ratio=0.18`, `circle-max-yaw-rate-std=0.60`, `circle-max-yaw-acc-rms=16.0`, `circle-max-action-jerk=0.10`, `circle-max-yaw-rate-rmse=0.55`
 - Stand stability uses centered positional jitter metric
 
 ## Legacy Training (Tianshou)

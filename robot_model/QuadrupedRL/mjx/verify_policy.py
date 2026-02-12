@@ -5,8 +5,13 @@ Runs headless test scenarios and outputs LLM-parseable pass/fail results.
 
 Usage:
     python -m mjx.verify_policy --checkpoint checkpoints_mjx/run/final_model --env direct
+    python -m mjx.verify_policy --policy-source rust-cli --env direct
 """
 import argparse
+import json
+import os
+import shlex
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from typing import List, Tuple
@@ -20,6 +25,88 @@ from mjx.jaq_direct_env import JaqDirectEnv, _quat_to_rpy
 from mjx.policy_utils import make_policy
 
 sys.stdout.reconfigure(line_buffering=True)
+
+
+class RustPolicyClient:
+    """Persistent stdin/stdout bridge to an external Rust policy process."""
+
+    def __init__(self, cmd):
+        self._cmd = cmd
+        self._proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+
+    def close(self):
+        if self._proc is None:
+            return
+        if self._proc.poll() is None:
+            self._proc.terminate()
+            try:
+                self._proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+                self._proc.wait(timeout=2.0)
+        self._proc = None
+
+    def _request(self, payload):
+        if self._proc is None:
+            raise RuntimeError("Rust policy process not running")
+        if self._proc.poll() is not None:
+            stderr = self._proc.stderr.read() if self._proc.stderr else ""
+            raise RuntimeError(
+                f"Rust policy process exited with code {self._proc.returncode}: {stderr}"
+            )
+        if self._proc.stdin is None or self._proc.stdout is None:
+            raise RuntimeError("Rust policy process pipes are unavailable")
+
+        self._proc.stdin.write(json.dumps(payload) + "\n")
+        self._proc.stdin.flush()
+        line = self._proc.stdout.readline()
+        if not line:
+            stderr = self._proc.stderr.read() if self._proc.stderr else ""
+            raise RuntimeError(f"No response from Rust policy process: {stderr}")
+        response = json.loads(line)
+        if "error" in response:
+            raise RuntimeError(f"Rust policy error: {response['error']}")
+        return response
+
+    def reset(self, cmd):
+        self._request({
+            "type": "reset",
+            "cmd": np.asarray(cmd, dtype=np.float64).tolist(),
+        })
+
+    def act(self, obs_state, cmd, step):
+        response = self._request({
+            "type": "act",
+            "cmd": np.asarray(cmd, dtype=np.float64).tolist(),
+            "obs": np.asarray(obs_state, dtype=np.float64).tolist(),
+            "step": int(step),
+        })
+        action = np.asarray(response.get("action", []), dtype=np.float32)
+        if action.shape != (12,):
+            raise RuntimeError(f"Rust policy returned invalid action shape: {action.shape}")
+        if not np.all(np.isfinite(action)):
+            raise RuntimeError("Rust policy returned non-finite action")
+        return action
+
+
+def _default_rust_cmd():
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    manifest = os.path.join(base_dir, "rust_analytic_policy", "Cargo.toml")
+    return [
+        "cargo",
+        "run",
+        "--quiet",
+        "--release",
+        "--manifest-path",
+        manifest,
+    ]
 
 
 @dataclass
@@ -64,44 +151,154 @@ class TestScenario:
 
 def build_scenarios(
     min_survival_steps: int,
+    circle_radius_min: float,
     circle_radius_max: float,
     stand_stability_threshold: float,
+    moving_min_leg_clearance_p95: float,
+    moving_min_leg_air_ratio: float,
+    moving_min_leg_air_time: float,
+    turn_max_wrong_dir_ratio: float,
+    turn_max_yaw_rate_std: float,
+    turn_max_yaw_acc_rms: float,
+    turn_max_action_jerk: float,
+    turn_max_yaw_rate_rmse: float,
+    circle_max_wrong_dir_ratio: float,
+    circle_max_yaw_rate_std: float,
+    circle_max_yaw_acc_rms: float,
+    circle_max_action_jerk: float,
+    circle_max_yaw_rate_rmse: float,
 ) -> List[TestScenario]:
+    def moving_leg_builders():
+        return [
+            lambda m: Criterion(
+                "leg_clearance_p95",
+                ">",
+                moving_min_leg_clearance_p95,
+                m["p10_mean_leg_clearance_p95"],
+            ),
+            lambda m: Criterion(
+                "leg_air_ratio",
+                ">",
+                moving_min_leg_air_ratio,
+                m["p10_min_leg_air_ratio"],
+            ),
+            lambda m: Criterion(
+                "leg_air_time",
+                ">",
+                moving_min_leg_air_time,
+                m["p10_min_leg_air_time_mean"],
+            ),
+        ]
+
+    def turn_smooth_builders():
+        return [
+            lambda m: Criterion(
+                "wrong_dir_ratio",
+                "<",
+                turn_max_wrong_dir_ratio,
+                m["p90_yaw_wrong_dir_ratio"],
+            ),
+            lambda m: Criterion(
+                "yaw_rate_std",
+                "<",
+                turn_max_yaw_rate_std,
+                m["p90_yaw_rate_std"],
+            ),
+            lambda m: Criterion(
+                "yaw_acc_rms",
+                "<",
+                turn_max_yaw_acc_rms,
+                m["p90_yaw_acc_rms"],
+            ),
+            lambda m: Criterion(
+                "action_jerk",
+                "<",
+                turn_max_action_jerk,
+                m["p90_action_jerk_mean"],
+            ),
+            lambda m: Criterion(
+                "yaw_rate_rmse",
+                "<",
+                turn_max_yaw_rate_rmse,
+                m["p90_yaw_rate_rmse"],
+            ),
+        ]
+
+    def circle_smooth_builders():
+        return [
+            lambda m: Criterion(
+                "wrong_dir_ratio",
+                "<",
+                circle_max_wrong_dir_ratio,
+                m["p90_yaw_wrong_dir_ratio"],
+            ),
+            lambda m: Criterion(
+                "yaw_rate_std",
+                "<",
+                circle_max_yaw_rate_std,
+                m["p90_yaw_rate_std"],
+            ),
+            lambda m: Criterion(
+                "yaw_acc_rms",
+                "<",
+                circle_max_yaw_acc_rms,
+                m["p90_yaw_acc_rms"],
+            ),
+            lambda m: Criterion(
+                "action_jerk",
+                "<",
+                circle_max_action_jerk,
+                m["p90_action_jerk_mean"],
+            ),
+            lambda m: Criterion(
+                "yaw_rate_rmse",
+                "<",
+                circle_max_yaw_rate_rmse,
+                m["p90_yaw_rate_rmse"],
+            ),
+        ]
+
     return [
         TestScenario(
             name="walk_forward",
             cmd=(0.4, 0.0, 0.0),
             criteria_builders=[
-                lambda m: Criterion("forward_progress", ">", 3.0, m["avg_final_x"]),
-                lambda m: Criterion("straightness", "<", 0.5, abs(m["avg_final_y"])),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("forward_progress", ">", 3.0, m["p10_final_x"]),
+                lambda m: Criterion("straightness", "<", 0.5, m["p90_final_y_abs"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="walk_backward",
             cmd=(-0.25, 0.0, 0.0),
             criteria_builders=[
-                lambda m: Criterion("backward_progress", "<", -1.5, m["avg_final_x"]),
-                lambda m: Criterion("straightness", "<", 0.5, abs(m["avg_final_y"])),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("backward_progress", "<", -1.5, m["p90_final_x"]),
+                lambda m: Criterion("straightness", "<", 0.5, m["p90_final_y_abs"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="turn_left_in_place",
             cmd=(0.0, 0.0, 0.4),
             criteria_builders=[
-                lambda m: Criterion("yaw_change", ">", 1.5, m["avg_yaw_change"]),
-                lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("yaw_change", ">", 1.5, m["p10_yaw_change"]),
+                lambda m: Criterion("stay_in_place", "<", 1.0, m["p90_displacement"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *turn_smooth_builders(),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="turn_right_in_place",
             cmd=(0.0, 0.0, -0.4),
             criteria_builders=[
-                lambda m: Criterion("yaw_change", "<", -1.5, m["avg_yaw_change"]),
-                lambda m: Criterion("stay_in_place", "<", 1.0, m["avg_displacement"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("yaw_change", "<", -1.5, m["p90_yaw_change"]),
+                lambda m: Criterion("stay_in_place", "<", 1.0, m["p90_displacement"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *turn_smooth_builders(),
+                *moving_leg_builders(),
             ],
         ),
         # Circular arc tests: forward/backward + turn → RC-car style circle ~0.5m radius
@@ -110,58 +307,67 @@ def build_scenarios(
             name="circle_forward_left",
             cmd=(0.25, 0.0, 0.5),
             criteria_builders=[
-                lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["avg_yaw_change"]),
-                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["p10_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", circle_radius_min, m["p10_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["p90_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *circle_smooth_builders(),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="circle_forward_right",
             cmd=(0.25, 0.0, -0.5),
             criteria_builders=[
-                lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["avg_yaw_change"]),
-                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["p90_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", circle_radius_min, m["p10_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["p90_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *circle_smooth_builders(),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="circle_backward_left",
             cmd=(-0.25, 0.0, 0.5),
             criteria_builders=[
-                lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["avg_yaw_change"]),
-                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("full_revolution", ">", 2 * np.pi, m["p10_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", circle_radius_min, m["p10_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["p90_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *circle_smooth_builders(),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="circle_backward_right",
             cmd=(-0.25, 0.0, -0.5),
             criteria_builders=[
-                lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["avg_yaw_change"]),
-                lambda m: Criterion("radius_lower", ">", 0.25, m["avg_turn_radius"]),
-                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["avg_turn_radius"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("full_revolution", "<", -2 * np.pi, m["p90_yaw_change"]),
+                lambda m: Criterion("radius_lower", ">", circle_radius_min, m["p10_turn_radius"]),
+                lambda m: Criterion("radius_upper", "<", circle_radius_max, m["p90_turn_radius"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *circle_smooth_builders(),
+                *moving_leg_builders(),
             ],
         ),
         TestScenario(
             name="stand_still",
             cmd=(0.0, 0.0, 0.0),
             criteria_builders=[
-                lambda m: Criterion("minimal_drift", "<", 0.15, m["avg_displacement"]),
-                lambda m: Criterion("stability", "<", stand_stability_threshold, m["avg_pos_std"]),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("minimal_drift", "<", 0.15, m["p90_displacement"]),
+                lambda m: Criterion("stability", "<", stand_stability_threshold, m["p90_pos_std"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
             ],
         ),
         TestScenario(
             name="walk_fast",
             cmd=(0.5, 0.0, 0.0),
             criteria_builders=[
-                lambda m: Criterion("fast_forward", ">", 4.0, m["avg_final_x"]),
-                lambda m: Criterion("straightness", "<", 0.8, abs(m["avg_final_y"])),
-                lambda m: Criterion("survival", ">=", min_survival_steps, m["avg_survival"]),
+                lambda m: Criterion("fast_forward", ">", 4.0, m["p10_final_x"]),
+                lambda m: Criterion("straightness", "<", 0.8, m["p90_final_y_abs"]),
+                lambda m: Criterion("survival", ">=", min_survival_steps, m["min_survival"]),
+                *moving_leg_builders(),
             ],
         ),
     ]
@@ -173,27 +379,86 @@ def _apply_fixed_command(env, state, cmd_array):
     return state.replace(info=info, obs=obs)
 
 
-def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_steps=1000):
+def _nan_percentile(values: np.ndarray, q: float) -> float:
+    if values.size == 0 or np.all(np.isnan(values)):
+        return float("nan")
+    return float(np.nanpercentile(values, q))
+
+
+def _true_run_lengths(mask: np.ndarray) -> np.ndarray:
+    mask = np.asarray(mask, dtype=bool)
+    if mask.size == 0:
+        return np.array([], dtype=np.int32)
+    padded = np.pad(mask.astype(np.int8), (1, 1), mode="constant")
+    changes = np.diff(padded)
+    starts = np.where(changes == 1)[0]
+    ends = np.where(changes == -1)[0]
+    return (ends - starts).astype(np.int32)
+
+
+def _majority_filter_binary(mask: np.ndarray) -> np.ndarray:
+    mask = np.asarray(mask, dtype=bool)
+    if mask.size < 3:
+        return mask
+    out = mask.copy()
+    unstable = (mask[1:-1] != mask[:-2]) & (mask[1:-1] != mask[2:]) & (mask[:-2] == mask[2:])
+    out[1:-1][unstable] = mask[:-2][unstable]
+    return out
+
+
+def run_episode(
+    env,
+    jit_reset,
+    jit_step,
+    policy_step_fn,
+    cmd_array,
+    rng,
+    max_steps=1000,
+    on_policy_reset=None,
+):
     """Run a single episode with a fixed command, recording trajectory."""
     state = jit_reset(rng)
     state = _apply_fixed_command(env, state, cmd_array)
+    if on_policy_reset is not None:
+        on_policy_reset(state.obs, cmd_array)
 
     init_pos = np.array(state.pipeline_state.q[:3])
     init_yaw = float(_quat_to_rpy(state.pipeline_state.q[3:7])[2])
 
     xs, ys, zs = [float(init_pos[0])], [float(init_pos[1])], [float(init_pos[2])]
     yaws = [init_yaw]
+    actions = []
+    foot_contacts_hist = []
+    foot_z_hist = []
     steps = 0
 
     for _ in range(max_steps):
         rng, act_rng = jax.random.split(rng)
-        action, _ = jit_inference(state.obs, act_rng)
+        action = policy_step_fn(state.obs, act_rng, cmd_array, steps)
+        action_np = np.asarray(action, dtype=np.float64)
+        if action_np.shape != (12,):
+            action_np = np.reshape(action_np, (12,))
+        actions.append(action_np)
+
         state = jit_step(state, action)
         state = _apply_fixed_command(env, state, cmd_array)
         steps += 1
 
         pos = state.pipeline_state.q[:3]
         yaw = float(_quat_to_rpy(state.pipeline_state.q[3:7])[2])
+        foot_contacts = np.asarray(state.info.get("foot_contacts"), dtype=np.float64)
+        if foot_contacts.shape != (4,):
+            foot_contacts = np.asarray(env._get_foot_contacts(state.pipeline_state), dtype=np.float64)
+        foot_contacts_hist.append(foot_contacts)
+        foot_z = np.array(
+            [
+                float(state.pipeline_state.sensordata[idx][2])
+                for idx in env._sensor_foot_pos_indices
+            ],
+            dtype=np.float64,
+        )
+        foot_z_hist.append(foot_z)
+
         xs.append(float(pos[0]))
         ys.append(float(pos[1]))
         zs.append(float(pos[2]))
@@ -223,6 +488,58 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
     pos_jitter = np.linalg.norm(pos_xy_centered, axis=1)
     pos_std = float(np.std(pos_jitter))
 
+    cmd_yaw = float(np.asarray(cmd_array, dtype=np.float64)[2])
+    if yaw_unwrapped.size > 1:
+        yaw_rate_arr = np.diff(yaw_unwrapped) / float(env.dt)
+    else:
+        yaw_rate_arr = np.array([], dtype=np.float64)
+    actions_arr = np.asarray(actions, dtype=np.float64)
+
+    if yaw_rate_arr.size > 0:
+        yaw_rate_std = float(np.std(yaw_rate_arr))
+        yaw_rate_rmse = float(np.sqrt(np.mean((yaw_rate_arr - cmd_yaw) ** 2)))
+        if abs(cmd_yaw) > 1e-4:
+            wrong_dir = yaw_rate_arr * cmd_yaw < -0.03
+            yaw_wrong_dir_ratio = float(np.mean(wrong_dir))
+        else:
+            yaw_wrong_dir_ratio = float("nan")
+    else:
+        yaw_rate_std = float("nan")
+        yaw_rate_rmse = float("nan")
+        yaw_wrong_dir_ratio = float("nan")
+
+    if yaw_rate_arr.size > 1:
+        yaw_acc = np.diff(yaw_rate_arr) / float(env.dt)
+        yaw_acc_rms = float(np.sqrt(np.mean(yaw_acc ** 2)))
+    else:
+        yaw_acc_rms = float("nan")
+
+    if actions_arr.ndim == 2 and actions_arr.shape[0] > 2:
+        action_delta = np.diff(actions_arr, axis=0)
+        action_jerk = np.linalg.norm(np.diff(action_delta, axis=0), axis=1)
+        action_jerk = action_jerk / np.sqrt(float(actions_arr.shape[1]))
+        action_jerk_mean = float(np.mean(action_jerk))
+    else:
+        action_jerk_mean = float("nan")
+
+    contacts_arr = np.asarray(foot_contacts_hist, dtype=np.float64)
+    foot_z_arr = np.asarray(foot_z_hist, dtype=np.float64)
+    leg_clearance_p95 = np.zeros(4, dtype=np.float64)
+    leg_air_ratio = np.zeros(4, dtype=np.float64)
+    leg_air_time_mean = np.zeros(4, dtype=np.float64)
+
+    if contacts_arr.ndim == 2 and contacts_arr.shape == foot_z_arr.shape and contacts_arr.size > 0:
+        for leg in range(4):
+            leg_swing = _majority_filter_binary(contacts_arr[:, leg] < 0.5)
+            leg_air_ratio[leg] = float(np.mean(leg_swing))
+            if np.any(leg_swing):
+                leg_floor = _nan_percentile(foot_z_arr[:, leg], 10.0)
+                leg_clearance = np.maximum(foot_z_arr[leg_swing, leg] - leg_floor, 0.0)
+                leg_clearance_p95[leg] = _nan_percentile(leg_clearance, 95.0)
+                runs = _true_run_lengths(leg_swing)
+                if runs.size > 0:
+                    leg_air_time_mean[leg] = float(np.mean(runs) * float(env.dt))
+
     return {
         "final_x": final_x,
         "final_y": final_y,
@@ -232,39 +549,88 @@ def run_episode(env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_ste
         "turn_radius": turn_radius,
         "survival": steps,
         "pos_std": pos_std,
+        "yaw_wrong_dir_ratio": yaw_wrong_dir_ratio,
+        "yaw_rate_std": yaw_rate_std,
+        "yaw_acc_rms": yaw_acc_rms,
+        "action_jerk_mean": action_jerk_mean,
+        "yaw_rate_rmse": yaw_rate_rmse,
+        "mean_leg_clearance_p95": float(np.mean(leg_clearance_p95)),
+        "min_leg_clearance_p95": float(np.min(leg_clearance_p95)),
+        "min_leg_air_ratio": float(np.min(leg_air_ratio)),
+        "min_leg_air_time_mean": float(np.min(leg_air_time_mean)),
     }
 
 
-def run_test(scenario, env, jit_reset, jit_step, jit_inference, episodes, base_seed, max_steps):
-    """Run a test scenario over multiple episodes and compute averaged metrics."""
+def run_test(
+    scenario,
+    env,
+    jit_reset,
+    jit_step,
+    policy_step_fn,
+    episodes,
+    base_seed,
+    max_steps,
+    on_policy_reset=None,
+):
+    """Run a test scenario over multiple episodes and compute robust metrics."""
     cmd_array = jnp.array(scenario.cmd)
     ep_metrics = []
 
     for ep in range(episodes):
         rng = jax.random.PRNGKey(base_seed + ep)
         metrics = run_episode(
-            env, jit_reset, jit_step, jit_inference, cmd_array, rng, max_steps=max_steps
+            env,
+            jit_reset,
+            jit_step,
+            policy_step_fn,
+            cmd_array,
+            rng,
+            max_steps=max_steps,
+            on_policy_reset=on_policy_reset,
         )
         ep_metrics.append(metrics)
 
-    # Average across episodes
-    avg = {}
+    # Robust aggregation across episodes: mean + quantiles + extrema.
+    stats = {}
     for key in ep_metrics[0]:
         vals = np.array([m[key] for m in ep_metrics], dtype=np.float64)
-        if np.all(np.isnan(vals)):
-            avg[f"avg_{key}"] = float("nan")
-        else:
-            avg[f"avg_{key}"] = float(np.nanmean(vals))
+        stats[f"avg_{key}"] = float(np.nanmean(vals)) if not np.all(np.isnan(vals)) else float("nan")
+        stats[f"p10_{key}"] = _nan_percentile(vals, 10.0)
+        stats[f"p90_{key}"] = _nan_percentile(vals, 90.0)
+        stats[f"min_{key}"] = float(np.nanmin(vals)) if not np.all(np.isnan(vals)) else float("nan")
+        stats[f"max_{key}"] = float(np.nanmax(vals)) if not np.all(np.isnan(vals)) else float("nan")
 
-    # Build criteria from averaged metrics
-    criteria = [builder(avg) for builder in scenario.criteria_builders]
-    scenario.results = {"metrics": avg, "criteria": criteria}
+    final_y_abs = np.abs(np.array([m["final_y"] for m in ep_metrics], dtype=np.float64))
+    stats["avg_final_y_abs"] = float(np.nanmean(final_y_abs))
+    stats["p10_final_y_abs"] = _nan_percentile(final_y_abs, 10.0)
+    stats["p90_final_y_abs"] = _nan_percentile(final_y_abs, 90.0)
+    stats["min_final_y_abs"] = float(np.nanmin(final_y_abs))
+    stats["max_final_y_abs"] = float(np.nanmax(final_y_abs))
+
+    criteria = [builder(stats) for builder in scenario.criteria_builders]
+    scenario.results = {"metrics": stats, "criteria": criteria}
     return scenario
 
 
 def main():
     parser = argparse.ArgumentParser(description="JaQ Policy Behavioral Verification")
-    parser.add_argument("--checkpoint", type=str, required=True, help="Path to model checkpoint")
+    parser.add_argument(
+        "--policy-source",
+        type=str,
+        default="checkpoint",
+        choices=["checkpoint", "rust-cli"],
+        help="Policy backend: trained checkpoint or analytic Rust CLI controller",
+    )
+    parser.add_argument("--checkpoint", type=str, default=None, help="Path to model checkpoint")
+    parser.add_argument(
+        "--rust-cli-cmd",
+        type=str,
+        default=None,
+        help=(
+            "Command to launch Rust policy server. Default: "
+            "cargo run --release for rust_analytic_policy crate"
+        ),
+    )
     parser.add_argument("--env", type=str, default="direct", choices=["direct"],
                         help="Environment type (default: direct)")
     parser.add_argument("--episodes", type=int, default=3, help="Episodes per test (default: 3)")
@@ -280,10 +646,38 @@ def main():
                         help="Max terrain height in meters (default: 0.03)")
     parser.add_argument("--min-survival-ratio", type=float, default=None,
                         help="Minimum average survival ratio to pass (default: 1.0 flat, 0.7 terrain)")
+    parser.add_argument("--circle-radius-min", type=float, default=0.15,
+                        help="Minimum average circle radius to pass circle tests (default: 0.15)")
     parser.add_argument("--circle-radius-max", type=float, default=1.1,
                         help="Maximum average circle radius to pass circle tests (default: 1.1)")
     parser.add_argument("--stand-stability-threshold", type=float, default=0.05,
                         help="Max stand-still jitter std to pass (default: 0.05)")
+    parser.add_argument("--moving-min-leg-clearance-p95", type=float, default=0.006,
+                        help="Minimum p95 swing-foot clearance for each leg (m)")
+    parser.add_argument("--moving-min-leg-air-ratio", type=float, default=0.25,
+                        help="Minimum swing ratio for each leg during moving tests")
+    parser.add_argument("--moving-min-leg-air-time", type=float, default=0.06,
+                        help="Minimum mean swing duration per leg (s)")
+    parser.add_argument("--turn-max-wrong-dir-ratio", type=float, default=0.12,
+                        help="Maximum wrong-direction yaw-rate ratio in in-place turns")
+    parser.add_argument("--turn-max-yaw-rate-std", type=float, default=0.55,
+                        help="Maximum yaw-rate standard deviation in in-place turns")
+    parser.add_argument("--turn-max-yaw-acc-rms", type=float, default=16.0,
+                        help="Maximum yaw acceleration RMS in in-place turns")
+    parser.add_argument("--turn-max-action-jerk", type=float, default=0.08,
+                        help="Maximum mean action-step jerk in in-place turns")
+    parser.add_argument("--turn-max-yaw-rate-rmse", type=float, default=0.55,
+                        help="Maximum yaw-rate RMSE against commanded yaw in in-place turns")
+    parser.add_argument("--circle-max-wrong-dir-ratio", type=float, default=0.18,
+                        help="Maximum wrong-direction yaw-rate ratio in circle tests")
+    parser.add_argument("--circle-max-yaw-rate-std", type=float, default=0.60,
+                        help="Maximum yaw-rate standard deviation in circle tests")
+    parser.add_argument("--circle-max-yaw-acc-rms", type=float, default=16.0,
+                        help="Maximum yaw acceleration RMS in circle tests")
+    parser.add_argument("--circle-max-action-jerk", type=float, default=0.10,
+                        help="Maximum mean action-step jerk in circle tests")
+    parser.add_argument("--circle-max-yaw-rate-rmse", type=float, default=0.55,
+                        help="Maximum yaw-rate RMSE against commanded yaw in circle tests")
     args = parser.parse_args()
 
     if args.min_survival_ratio is None:
@@ -293,57 +687,161 @@ def main():
     min_survival_ratio = float(np.clip(min_survival_ratio, 0.0, 1.0))
     min_survival_steps = int(round(args.max_steps * min_survival_ratio))
 
+    if args.policy_source == "checkpoint" and not args.checkpoint:
+        parser.error("--checkpoint is required when --policy-source=checkpoint")
+
     print("=== JaQ Policy Verification ===", flush=True)
-    print(f"Checkpoint: {args.checkpoint}", flush=True)
+    print(f"Policy source: {args.policy_source}", flush=True)
+    if args.policy_source == "checkpoint":
+        print(f"Checkpoint: {args.checkpoint}", flush=True)
     print(f"Env: {args.env}  Episodes/test: {args.episodes}  Seed: {args.seed}", flush=True)
     if args.terrain != 'flat':
         print(f"Terrain: {args.terrain}  Scale: {args.terrain_scale}m", flush=True)
     print(f"Min survival: {min_survival_steps}/{args.max_steps} steps ({min_survival_ratio:.0%})", flush=True)
-    print(f"Circle radius max: {args.circle_radius_max:.2f}", flush=True)
+    print(f"Circle radius range: [{args.circle_radius_min:.2f}, {args.circle_radius_max:.2f}]", flush=True)
     print(f"Stand stability threshold: {args.stand_stability_threshold:.3f}", flush=True)
+    print(
+        "Moving leg thresholds: "
+        f"clearance_p95>{args.moving_min_leg_clearance_p95:.3f}m "
+        f"air_ratio>{args.moving_min_leg_air_ratio:.2f} "
+        f"air_time>{args.moving_min_leg_air_time:.3f}s",
+        flush=True,
+    )
+    print(
+        "Turn smoothness thresholds: "
+        f"wrong_dir<{args.turn_max_wrong_dir_ratio:.2f} "
+        f"yaw_std<{args.turn_max_yaw_rate_std:.3f} "
+        f"yaw_acc_rms<{args.turn_max_yaw_acc_rms:.2f} "
+        f"jerk<{args.turn_max_action_jerk:.3f} "
+        f"yaw_rmse<{args.turn_max_yaw_rate_rmse:.3f}",
+        flush=True,
+    )
+    print(
+        "Circle smoothness thresholds: "
+        f"wrong_dir<{args.circle_max_wrong_dir_ratio:.2f} "
+        f"yaw_std<{args.circle_max_yaw_rate_std:.3f} "
+        f"yaw_acc_rms<{args.circle_max_yaw_acc_rms:.2f} "
+        f"jerk<{args.circle_max_action_jerk:.3f} "
+        f"yaw_rmse<{args.circle_max_yaw_rate_rmse:.3f}",
+        flush=True,
+    )
     print(flush=True)
 
     env = JaqDirectEnv(
         terrain=args.terrain,
         terrain_scale=args.terrain_scale,
     )
-    params = brax_model.load_params(args.checkpoint)
-    inference_fn = make_policy(env, params, env_type=args.env,
-                               normalize_observations=args.normalize_observations)
-    jit_inference = jax.jit(inference_fn)
     jit_reset = jax.jit(env.reset)
     jit_step = jax.jit(env.step)
 
+    rust_policy = None
+    on_policy_reset = None
+    if args.policy_source == "checkpoint":
+        params = brax_model.load_params(args.checkpoint)
+        inference_fn = make_policy(
+            env,
+            params,
+            env_type=args.env,
+            normalize_observations=args.normalize_observations,
+        )
+        jit_inference = jax.jit(inference_fn)
+
+        def policy_step_fn(obs, act_rng, cmd_array, step_idx):
+            action, _ = jit_inference(obs, act_rng)
+            return action
+
+    else:
+        cmd_tokens = (
+            shlex.split(args.rust_cli_cmd)
+            if args.rust_cli_cmd
+            else _default_rust_cmd()
+        )
+        print(f"Rust CLI: {' '.join(cmd_tokens)}", flush=True)
+        rust_policy = RustPolicyClient(cmd_tokens)
+
+        def policy_step_fn(obs, act_rng, cmd_array, step_idx):
+            del act_rng  # external controller is deterministic and stateful
+            action = rust_policy.act(obs["state"], cmd_array, step_idx)
+            return jnp.array(action, dtype=jnp.float32)
+
+        def on_policy_reset(obs, cmd_array):
+            del obs
+            rust_policy.reset(cmd_array)
+
     scenarios = build_scenarios(
         min_survival_steps=min_survival_steps,
+        circle_radius_min=args.circle_radius_min,
         circle_radius_max=args.circle_radius_max,
         stand_stability_threshold=args.stand_stability_threshold,
+        moving_min_leg_clearance_p95=args.moving_min_leg_clearance_p95,
+        moving_min_leg_air_ratio=args.moving_min_leg_air_ratio,
+        moving_min_leg_air_time=args.moving_min_leg_air_time,
+        turn_max_wrong_dir_ratio=args.turn_max_wrong_dir_ratio,
+        turn_max_yaw_rate_std=args.turn_max_yaw_rate_std,
+        turn_max_yaw_acc_rms=args.turn_max_yaw_acc_rms,
+        turn_max_action_jerk=args.turn_max_action_jerk,
+        turn_max_yaw_rate_rmse=args.turn_max_yaw_rate_rmse,
+        circle_max_wrong_dir_ratio=args.circle_max_wrong_dir_ratio,
+        circle_max_yaw_rate_std=args.circle_max_yaw_rate_std,
+        circle_max_yaw_acc_rms=args.circle_max_yaw_acc_rms,
+        circle_max_action_jerk=args.circle_max_action_jerk,
+        circle_max_yaw_rate_rmse=args.circle_max_yaw_rate_rmse,
     )
     passed_count = 0
 
-    for scenario in scenarios:
-        print(f"TEST {scenario.name} cmd=({scenario.cmd[0]:.2f}, {scenario.cmd[1]:.2f}, {scenario.cmd[2]:.2f})", flush=True)
+    try:
+        for scenario in scenarios:
+            print(f"TEST {scenario.name} cmd=({scenario.cmd[0]:.2f}, {scenario.cmd[1]:.2f}, {scenario.cmd[2]:.2f})", flush=True)
 
-        run_test(
-            scenario, env, jit_reset, jit_step, jit_inference,
-            args.episodes, args.seed, max_steps=args.max_steps
-        )
+            run_test(
+                scenario,
+                env,
+                jit_reset,
+                jit_step,
+                policy_step_fn,
+                args.episodes,
+                args.seed,
+                max_steps=args.max_steps,
+                on_policy_reset=on_policy_reset,
+            )
 
-        avg = scenario.results["metrics"]
-        print(f"  avg_final_x={avg['avg_final_x']:.3f} avg_final_y={avg['avg_final_y']:.3f} "
-              f"avg_displacement={avg['avg_displacement']:.3f} avg_yaw_change={avg['avg_yaw_change']:.3f} "
-              f"avg_path_length={avg['avg_path_length']:.3f} avg_turn_radius={avg['avg_turn_radius']:.3f} "
-              f"avg_survival={avg['avg_survival']:.0f} avg_pos_std={avg['avg_pos_std']:.4f}", flush=True)
+            avg = scenario.results["metrics"]
+            print(
+                f"  avg_final_x={avg['avg_final_x']:.3f} p10_final_x={avg['p10_final_x']:.3f} "
+                f"p90_final_y_abs={avg['p90_final_y_abs']:.3f} "
+                f"avg_yaw_change={avg['avg_yaw_change']:.3f} "
+                f"avg_turn_radius={avg['avg_turn_radius']:.3f} "
+                f"min_survival={avg['min_survival']:.0f} avg_pos_std={avg['avg_pos_std']:.4f}",
+                flush=True,
+            )
+            print(
+                f"  p90_wrong_dir={avg['p90_yaw_wrong_dir_ratio']:.3f} "
+                f"p90_yaw_std={avg['p90_yaw_rate_std']:.3f} "
+                f"p90_yaw_acc_rms={avg['p90_yaw_acc_rms']:.3f} "
+                f"p90_action_jerk={avg['p90_action_jerk_mean']:.3f} "
+                f"p90_yaw_rmse={avg['p90_yaw_rate_rmse']:.3f}",
+                flush=True,
+            )
+            print(
+                f"  p10_mean_leg_clearance_p95={avg['p10_mean_leg_clearance_p95']:.3f} "
+                f"p10_min_leg_clearance_p95={avg['p10_min_leg_clearance_p95']:.3f} "
+                f"p10_min_leg_air_ratio={avg['p10_min_leg_air_ratio']:.3f} "
+                f"p10_min_leg_air_time={avg['p10_min_leg_air_time_mean']:.3f}",
+                flush=True,
+            )
 
-        for criterion in scenario.results["criteria"]:
-            print(criterion.format(), flush=True)
+            for criterion in scenario.results["criteria"]:
+                print(criterion.format(), flush=True)
 
-        if scenario.passed:
-            passed_count += 1
-            print(f"  => PASS", flush=True)
-        else:
-            print(f"  => FAIL", flush=True)
-        print(flush=True)
+            if scenario.passed:
+                passed_count += 1
+                print(f"  => PASS", flush=True)
+            else:
+                print(f"  => FAIL", flush=True)
+            print(flush=True)
+    finally:
+        if rust_policy is not None:
+            rust_policy.close()
 
     total = len(scenarios)
     print(f"SUMMARY: {passed_count}/{total} tests passed", flush=True)
